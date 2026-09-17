@@ -17,7 +17,8 @@ import {
   Layers, 
   Rocket,
   CheckCircle2,
-  HelpCircle
+  HelpCircle,
+  Award
 } from 'lucide-react';
 
 const API_BASE = 'http://127.0.0.1:8000';
@@ -90,6 +91,9 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
   const [answers, setAnswers] = useState({});
 
   const [loading, setLoading] = useState(false);
+  const [enhancingIdea, setEnhancingIdea] = useState(false);
+  const [enhancedSuccess, setEnhancedSuccess] = useState(false);
+  const [generatingViva, setGeneratingViva] = useState(false);
   const [error, setError] = useState('');
 
   const [blueprint, setBlueprint] = useState(selectedBlueprint || null);
@@ -140,8 +144,60 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
     { id: 'tech', label: '3. Tech Stack', icon: Cpu },
     { id: 'planning', label: '4. Time Planning', icon: Calendar },
     { id: 'risk', label: '5. Risk Assessment', icon: ShieldAlert },
-    { id: 'thesis', label: '6. Thesis Format', icon: BookText }
+    { id: 'thesis', label: '6. Thesis Format', icon: BookText },
+    { id: 'viva', label: '7. Viva Defense Q&A', icon: Award }
   ];
+
+  const handleEnhanceIdea = async () => {
+    if (!rawIdea.trim() || enhancingIdea) return;
+    setEnhancingIdea(true);
+    setError('');
+    try {
+      const res = await axios.post(`${API_BASE}/api/ai/enhance-idea`, {
+        raw_idea: rawIdea.trim(),
+        level
+      });
+      if (res.data) {
+        if (res.data.refined_problem_statement) {
+          setRawIdea(res.data.refined_problem_statement);
+        }
+        if (res.data.suggested_title && (!name || name.trim() === '')) {
+          setName(res.data.suggested_title);
+        }
+        if (res.data.suggested_domain && (!domain || domain.trim() === '')) {
+          setDomain(res.data.suggested_domain);
+        }
+        setEnhancedSuccess(true);
+        setTimeout(() => setEnhancedSuccess(false), 4000);
+      }
+    } catch (err) {
+      console.error("Enhance idea error:", err);
+      setError('Could not enhance idea. Please check backend connection.');
+    } finally {
+      setEnhancingIdea(false);
+    }
+  };
+
+  const handleGenerateViva = async () => {
+    if (generatingViva || !blueprint) return;
+    setGeneratingViva(true);
+    try {
+      const res = await axios.post(`${API_BASE}/api/ai/viva-prep`, {
+        project_name: getProjectName(),
+        domain: blueprint.project_details?.domain || domain || 'Applied Engineering',
+        problem: blueprint.project_details?.problem_statement || rawIdea || '',
+        tech_stack: blueprint.technology_stack || ''
+      });
+      if (res.data?.viva_simulation) {
+        setBlueprint(prev => ({ ...prev, viva_simulation: res.data.viva_simulation }));
+      }
+    } catch (err) {
+      console.error("Viva prep error:", err);
+      setError('Could not generate viva simulation. Please check your backend connection.');
+    } finally {
+      setGeneratingViva(false);
+    }
+  };
 
   const handleGoToQuestions = (e) => {
     e.preventDefault();
@@ -220,6 +276,9 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
       case 'thesis':
         content = blueprint.thesis_format || blueprint.documentation_plan || '';
         break;
+      case 'viva':
+        content = blueprint.viva_simulation || '';
+        break;
       default:
         content = '';
     }
@@ -230,18 +289,18 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
   };
 
   return (
-    <div className="p-8 sm:p-12 max-w-7xl mx-auto space-y-8">
+    <div className="p-6 sm:p-12 max-w-7xl mx-auto space-y-8 text-slate-900 dark:text-slate-100 transition-colors">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-200">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-black uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-xs font-black uppercase tracking-wider mb-2">
             <Sparkles className="w-4 h-4"/>
             {screen === 3 && blueprint ? "Project Blueprint View" : "AI Project Creator"}
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
             {screen === 3 && blueprint ? getProjectName() : "Design Your Project Blueprint"}
           </h1>
-          <p className="text-base font-medium text-slate-500 mt-1">
+          <p className="text-base font-medium text-slate-500 dark:text-slate-400 mt-1">
             {screen === 3 && blueprint 
               ? `${blueprint.project_details?.domain || domain || 'Applied Engineering'} • ${blueprint.project_details?.duration_months || durationMonths || 3} Months Duration`
               : "Let the AI multi-agent committee formulate your scope, architecture, and timeline."}
@@ -256,7 +315,7 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                 setScreen(1);
                 setBlueprint(null);
               }}
-              className="px-3.5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-bold rounded-xl cursor-pointer transition-all whitespace-nowrap shadow-xs"
+              className="px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-sm font-bold rounded-xl cursor-pointer transition-all whitespace-nowrap shadow-xs"
             >
               Start New Project
             </button>
@@ -264,89 +323,77 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
               href={`${API_BASE}/api/export/pdf?project_name=${encodeURIComponent(getProjectName())}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer whitespace-nowrap"
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-black rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
-              <FileDown className="w-4 h-4"/>
-              <span>Download PDF</span>
+              <FileDown className="w-4 h-4 stroke-[2.5]" />
+              <span>Export PDF</span>
             </a>
             <a
               href={`${API_BASE}/api/export/docx?project_name=${encodeURIComponent(getProjectName())}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-500/20 transition-all cursor-pointer whitespace-nowrap"
+              className="px-4 py-2.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-black rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap border border-slate-700"
             >
-              <FileType className="w-4 h-4"/>
-              <span>Download Word (.docx)</span>
+              <FileType className="w-4 h-4 stroke-[2.5]" />
+              <span>Word Docx</span>
             </a>
           </div>
         )}
       </div>
 
-      {/* 3 Step Visual Indicators */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className={`p-4 rounded-2xl border-2 flex items-center gap-3.5 transition-all ${
+      {/* 3-Step Breadcrumbs */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs grid grid-cols-3 gap-2 text-center transition-colors">
+        <div className={`p-3 rounded-xl flex items-center justify-center gap-3 transition-all ${
           screen === 1 
-            ? 'bg-blue-50/60 border-blue-500 text-blue-900 shadow-xs' 
-            : screen > 1 
-              ? 'bg-white border-emerald-300 text-slate-800' 
-              : 'bg-white border-slate-200 text-slate-600'
+            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-black border border-blue-200 dark:border-blue-900' 
+            : 'text-slate-500 dark:text-slate-400 font-bold'
         }`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 ${
-            screen > 1 
-              ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' 
-              : 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
+            screen === 1 ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
           }`}>
-            {screen > 1 ? <CheckCircle2 className="w-5 h-5 stroke-[2.5]" /> : '01'}
+            1
           </div>
           <div>
-            <div className="text-xs font-black uppercase tracking-wider text-slate-400">Step 1</div>
-            <div className="text-sm font-black text-slate-900">Project Idea & Level</div>
+            <div className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Step 1</div>
+            <div className="text-sm font-black text-slate-900 dark:text-white">Basic Information</div>
           </div>
         </div>
 
-        <div className={`p-4 rounded-2xl border-2 flex items-center gap-3.5 transition-all ${
+        <div className={`p-3 rounded-xl flex items-center justify-center gap-3 transition-all ${
           screen === 2 
-            ? 'bg-blue-50/60 border-blue-500 text-blue-900 shadow-xs' 
-            : screen > 2 
-              ? 'bg-white border-emerald-300 text-slate-800' 
-              : 'bg-slate-50/50 border-slate-200 text-slate-400'
+            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-black border border-blue-200 dark:border-blue-900' 
+            : 'text-slate-500 dark:text-slate-400 font-bold'
         }`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 ${
-            screen === 2 
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
-              : screen > 2 
-                ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' 
-                : 'bg-slate-200 text-slate-600'
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
+            screen === 2 ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
           }`}>
-            {screen > 2 ? <CheckCircle2 className="w-5 h-5 stroke-[2.5]" /> : '02'}
+            2
           </div>
           <div>
-            <div className="text-xs font-black uppercase tracking-wider text-slate-400">Step 2</div>
-            <div className="text-sm font-black text-slate-900">Quick Skill Questions</div>
+            <div className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Step 2</div>
+            <div className="text-sm font-black text-slate-900 dark:text-white">Skill Verification</div>
           </div>
         </div>
 
-        <div className={`p-4 rounded-2xl border-2 flex items-center gap-3.5 transition-all ${
+        <div className={`p-3 rounded-xl flex items-center justify-center gap-3 transition-all ${
           screen === 3 
-            ? 'bg-blue-50/60 border-blue-500 text-blue-900 shadow-xs' 
-            : 'bg-slate-50/50 border-slate-200 text-slate-400'
+            ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-black border border-blue-200 dark:border-blue-900' 
+            : 'text-slate-500 dark:text-slate-400 font-bold'
         }`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 ${
-            screen === 3 
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' 
-              : 'bg-slate-200 text-slate-600'
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
+            screen === 3 ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
           }`}>
-            03
+            3
           </div>
           <div>
-            <div className="text-xs font-black uppercase tracking-wider text-slate-400">Step 3</div>
-            <div className="text-sm font-black text-slate-900">Multi-Agent Blueprint</div>
+            <div className="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Step 3</div>
+            <div className="text-sm font-black text-slate-900 dark:text-white">Multi-Agent Blueprint</div>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl font-bold text-sm flex items-center gap-2.5">
+        <div className="p-4 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded-2xl font-bold text-sm flex items-center gap-2.5">
           <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0" />
           {error}
         </div>
@@ -355,9 +402,9 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
       {/* SCREEN 1: Academic Level, Metadata, and 2-3 Line Problem Statement */}
       {screen === 1 && (
         <form onSubmit={handleGoToQuestions} className="space-y-8">
-          <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 shadow-sm space-y-8">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8 transition-colors">
             <div>
-              <label className="block text-lg font-black text-slate-900 tracking-tight mb-3">
+              <label className="block text-lg font-black text-slate-900 dark:text-white tracking-tight mb-3">
                 1. Select Academic Level
               </label>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -370,25 +417,25 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                       onClick={() => setLevel(lvl.id)}
                       className={`p-6 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
                         isSelected
-                          ? 'border-blue-600 bg-blue-50/50 shadow-md shadow-blue-500/10'
-                          : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white'
+                          ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/50 shadow-md shadow-blue-500/10'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between mb-4">
                           <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                            isSelected ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-white border border-slate-200 text-slate-600'
+                            isSelected ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                           }`}>
                             <Icon className="w-6 h-6 stroke-[2.2]"/>
                           </div>
                           <span className={`text-xs font-black uppercase px-2.5 py-1 rounded-md ${
-                            isSelected ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600'
+                            isSelected ? 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                           }`}>
                             {lvl.tag}
                           </span>
                         </div>
-                        <h3 className="text-lg font-black text-slate-900 mb-1">{lvl.title}</h3>
-                        <p className="text-xs font-medium text-slate-500 leading-relaxed">{lvl.desc}</p>
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white mb-1">{lvl.title}</h3>
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{lvl.desc}</p>
                       </div>
                     </div>
                   );
@@ -398,7 +445,7 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
-                <label className="block text-xs font-black text-slate-800 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2">
                   Project Name (Optional)
                 </label>
                 <input
@@ -406,16 +453,16 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g., CodeSync Collab"
-                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                  className="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-xs font-black text-slate-800 uppercase tracking-wider">
+                  <label className="block text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                     Domain (Optional)
                   </label>
-                  <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md">
                     AI Auto-Detects
                   </span>
                 </div>
@@ -424,12 +471,12 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                   placeholder="Leave blank or type e.g., Healthcare, FinTech"
-                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                  className="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black text-slate-800 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2">
                   Project Duration (Months)
                 </label>
                 <input
@@ -439,22 +486,43 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                   required
                   value={durationMonths}
                   onChange={(e) => setDurationMonths(e.target.value)}
-                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                  className="w-full px-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-lg font-black text-slate-900 tracking-tight mb-2">
-                2. Describe Your Project Problem & Goal (in 2-3 lines)
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                  2. Describe Your Project Problem & Goal (in 2-3 lines)
+                </label>
+                {rawIdea.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleEnhanceIdea}
+                    disabled={enhancingIdea}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-xs font-black transition-all cursor-pointer border border-blue-200 dark:border-blue-800"
+                  >
+                    <Sparkles className={`w-3.5 h-3.5 ${enhancingIdea ? 'animate-spin' : ''}`} />
+                    <span>{enhancingIdea ? 'Polishing with AI...' : '✨ Enhance with AI'}</span>
+                  </button>
+                )}
+              </div>
+
+              {enhancedSuccess && (
+                <div className="mb-3 p-3 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs rounded-xl font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Idea enhanced with academic rigor, structured scope, and recommended domain!</span>
+                </div>
+              )}
+
               <textarea
                 required
                 rows={3}
                 value={rawIdea}
                 onChange={(e) => setRawIdea(e.target.value)}
                 placeholder="Briefly state what problem your application solves and what a user will achieve with it."
-                className="w-full p-5 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-2xl text-base font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-100 transition-all resize-none"
+                className="w-full p-5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-2xl text-base font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all resize-none"
               />
             </div>
 
@@ -471,29 +539,29 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
 
       {/* SCREEN 2: DEDICATED SKILL QUESTIONS SCREEN */}
       {screen === 2 && (
-        <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 shadow-sm space-y-8 animate-in fade-in zoom-in-95 duration-150">
-          <div className="border-b border-slate-100 pb-6 flex items-center justify-between">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8 animate-in fade-in zoom-in-95 duration-150 transition-colors">
+          <div className="border-b border-slate-100 dark:border-slate-800 pb-6 flex items-center justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-black uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-black uppercase tracking-wider mb-2">
                 <HelpCircle className="w-4 h-4" />
                 {level} Level Questions
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                 Project Architecture Alignment
               </h2>
-              <p className="text-sm font-medium text-slate-500 mt-1">
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
                 Provide specific details about your project vision. These help the AI agents recommend appropriate tools and realistic timelines.
               </p>
             </div>
-            <span className="text-xs font-black uppercase px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+            <span className="text-xs font-black uppercase px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
               Level: {level}
             </span>
           </div>
 
           <div className="space-y-6">
             {(LEVEL_QUESTIONS[level] || LEVEL_QUESTIONS.Beginner).map((q) => (
-              <div key={q.id} className="p-6 bg-slate-50/70 border border-slate-200 rounded-2xl space-y-3">
-                <label className="block text-base font-black text-slate-900">
+              <div key={q.id} className="p-6 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-3">
+                <label className="block text-base font-black text-slate-900 dark:text-white">
                   {q.question}
                 </label>
                 <textarea
@@ -501,38 +569,37 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                   value={answers[q.id] || ''}
                   onChange={(e) => handleAnswerSelect(q.id, e.target.value)}
                   placeholder={q.placeholder}
-                  className="w-full p-4 bg-white border border-slate-300 focus:border-blue-600 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-100 transition-all resize-none shadow-xs"
+                  className="w-full p-4 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all resize-none"
                 />
               </div>
             ))}
           </div>
 
-          <div className="flex items-center justify-between pt-4 border-t border-slate-100 gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setScreen(1)}
-              disabled={loading}
-              className="px-5 py-3.5 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl flex items-center gap-2 cursor-pointer transition-all"
+              className="w-full sm:w-auto px-6 py-3.5 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm rounded-xl cursor-pointer flex items-center justify-center gap-2"
             >
-              <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-              <span>Back</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Setup</span>
             </button>
 
             <button
               type="button"
-              onClick={handleGenerateBlueprint}
               disabled={loading}
-              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-black text-base rounded-2xl shadow-lg shadow-blue-500/25 active:scale-[0.99] transition-all flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50"
+              onClick={handleGenerateBlueprint}
+              className="w-full sm:w-auto px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-lg shadow-blue-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {loading ? (
                 <>
-                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Synthesizing Multi-Agent Blueprint (6-8s)...</span>
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Consulting 6 AI Council Agents...</span>
                 </>
               ) : (
                 <>
-                  <span>Generate Complete Multi-Agent Blueprint</span>
-                  <ArrowRight className="w-5 h-5 stroke-[2.5]"/>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Generate Full AI Blueprint</span>
                 </>
               )}
             </button>
@@ -540,10 +607,11 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
         </div>
       )}
 
-      {/* SCREEN 3: MULTI-TAB BLUEPRINT VIEW */}
+      {/* SCREEN 3: TABBED BLUEPRINT DETAILS */}
       {screen === 3 && blueprint && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Navigation Tabs (7 Sections) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -551,19 +619,19 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col items-center justify-center p-4 sm:p-5 rounded-2xl transition-all cursor-pointer border-2 ${
+                  className={`flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl transition-all cursor-pointer border-2 ${
                     active
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-500/30 scale-[1.03]'
-                      : 'bg-white border-slate-200 text-slate-700 hover:bg-blue-50/50 hover:border-slate-300 hover:text-slate-900 shadow-xs'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-500/30 scale-[1.02]'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50/50 dark:hover:bg-slate-800 hover:border-slate-300 shadow-xs'
                   }`}
                 >
-                  <div className={`p-2 rounded-xl mb-2 transition-colors ${
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  <div className={`p-2 rounded-xl mb-1.5 transition-colors ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}>
-                    <Icon className="w-6 h-6 stroke-[2.4]" />
+                    <Icon className="w-5 h-5 stroke-[2.4]" />
                   </div>
-                  <span className={`text-sm sm:text-base font-black text-center tracking-tight leading-snug ${
-                    active ? 'text-white' : 'text-slate-800'
+                  <span className={`text-xs font-black text-center tracking-tight leading-snug ${
+                    active ? 'text-white' : 'text-slate-800 dark:text-slate-200'
                   }`}>
                     {tab.label.replace(/^\d+\.\s*/, '')}
                   </span>
@@ -572,25 +640,47 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
             })}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 shadow-sm min-h-[500px]">
-            <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-slate-100 text-blue-600">
-              <div className="p-2.5 bg-blue-50 rounded-xl text-blue-600">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm min-h-[500px] transition-colors">
+            <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800 text-blue-600 dark:text-blue-400">
+              <div className="p-2.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl text-blue-600 dark:text-blue-400">
                 {React.createElement(tabs.find(t => t.id === activeTab)?.icon || Lightbulb, { className: "w-7 h-7 stroke-[2.5]" })}
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {tabs.find(t => t.id === activeTab)?.label}
               </h2>
             </div>
 
-            {getContentForTab(activeTab) ? (
-              <div className="bg-slate-50/70 p-6 sm:p-8 rounded-2xl border border-slate-200 text-slate-800 text-base leading-relaxed">
+            {/* Special Interactive View for Tab 7: Viva Defense Q&A */}
+            {activeTab === 'viva' && !blueprint.viva_simulation ? (
+              <div className="text-center py-16 px-6 bg-slate-50/60 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 max-w-2xl mx-auto space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto shadow-xs">
+                  <Award className="w-7 h-7 stroke-[2.5]" />
+                </div>
+                <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                  Simulate University Viva Defense
+                </h3>
+                <p className="text-sm font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Generate 5 challenging questions external viva examiners typically ask for this project, along with examiner intent and model defense answers.
+                </p>
+                <button
+                  type="button"
+                  disabled={generatingViva}
+                  onClick={handleGenerateViva}
+                  className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black text-sm rounded-xl shadow-md shadow-blue-500/20 transition-all cursor-pointer inline-flex items-center gap-2"
+                >
+                  <Sparkles className={`w-4 h-4 ${generatingViva ? 'animate-spin' : ''}`} />
+                  <span>{generatingViva ? 'Simulating Viva Defense...' : 'Generate 5 Viva Defense Questions'}</span>
+                </button>
+              </div>
+            ) : getContentForTab(activeTab) ? (
+              <div className="bg-slate-50/70 dark:bg-slate-950/60 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-base leading-relaxed">
                 <ReactMarkdown 
                   components={{
-                    p: ({ node, ...props }) => <p className="mb-4 text-slate-700 leading-relaxed font-normal" {...props} />,
-                    strong: ({ node, ...props }) => <strong className="font-bold text-slate-950 inline" {...props} />,
+                    p: ({ node, ...props }) => <p className="mb-4 text-slate-700 dark:text-slate-300 leading-relaxed font-normal" {...props} />,
+                    strong: ({ node, ...props }) => <strong className="font-bold text-slate-950 dark:text-white inline" {...props} />,
                     ul: ({ node, ...props }) => <ul className="list-disc list-outside space-y-2.5 mb-5 ml-5" {...props} />,
                     ol: ({ node, ...props }) => <ol className="list-decimal list-outside space-y-2.5 mb-5 ml-5" {...props} />,
-                    li: ({ node, ...props }) => <li className="text-slate-700 font-medium leading-relaxed" {...props} />,
+                    li: ({ node, ...props }) => <li className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed" {...props} />,
                     code: ({ node, inline, className, children, ...props }) => {
                       const match = /language-(\w+)/.exec(className || '');
                       if (!inline && match) {
@@ -601,7 +691,7 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                         );
                       }
                       return (
-                        <code className="bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
+                        <code className="bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
                           {children}
                         </code>
                       );
@@ -613,7 +703,7 @@ export default function WorkspacePage({ user, selectedBlueprint }) {
                 </ReactMarkdown>
               </div>
             ) : (
-              <div className="text-center py-20 text-slate-400 font-bold text-base">
+              <div className="text-center py-20 text-slate-400 dark:text-slate-500 font-bold text-base">
                 No content generated for this section. Please regenerate by clicking "Start New Project" above.
               </div>
             )}

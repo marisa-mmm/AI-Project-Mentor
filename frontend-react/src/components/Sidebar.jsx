@@ -51,25 +51,25 @@ export default function Sidebar({
   const navItems = isFaculty ? facultyNav : studentNav;
 
   return (
-    <aside className="w-72 h-screen bg-white border-r border-slate-200/90 flex flex-col justify-between shrink-0 select-none overflow-hidden">
+    <aside className="w-72 h-screen bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 flex flex-col justify-between shrink-0 select-none overflow-hidden transition-colors">
       {/* 1. Header Branding (Fixed) */}
-      <div className="p-6 pb-4 border-b border-slate-100 flex items-center gap-3 shrink-0">
-        <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+      <div className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0">
+        <div className="w-11 h-11 rounded-2xl bg-blue-600 dark:bg-blue-700 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
           <GraduationCap className="w-6 h-6 stroke-[2.5]"/>
         </div>
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100/80">
+          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-100/80 dark:border-blue-900/60">
             {isFaculty ? 'Faculty Portal' : 'Student Platform'}
           </span>
-          <h2 className="text-lg font-black text-slate-900 tracking-tight leading-tight mt-0.5">
+          <h2 className="text-lg font-black text-slate-900 dark:text-white tracking-tight leading-tight mt-0.5">
             Project Portal
           </h2>
         </div>
       </div>
 
-      {/* 2. Middle Navigation Menu (Independently Scrollable if height is small) */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1 scrollbar-thin scrollbar-thumb-slate-200">
-        <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 px-3 py-1.5">
+      {/* 2. Middle Navigation Menu */}
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+        <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 py-1.5">
           Navigation Menu
         </div>
 
@@ -83,12 +83,12 @@ export default function Sidebar({
               onClick={() => setCurrentTab(item.id)}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all cursor-pointer ${
                 active
-                  ? 'bg-blue-50 text-blue-700 shadow-2xs font-black'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 shadow-2xs font-black'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               <div className="flex items-center gap-3 truncate">
-                <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`} />
                 <span className="truncate">{item.label}</span>
               </div>
               {item.badge > 0 && (
@@ -102,16 +102,17 @@ export default function Sidebar({
       </div>
 
       {/* 3. Bottom Pinned System Actions (Always Visible) */}
-      <div className="p-4 border-t border-slate-100 bg-slate-50/50 shrink-0 space-y-1">
+      <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/80 shrink-0 space-y-2">
+        {/* Settings & Profile Button */}
         <button
           onClick={() => setCurrentTab('settings')}
           className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             currentTab === 'settings'
               ? 'bg-blue-600 text-white font-black shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
           }`}
         >
-          <Settings className={`w-4 h-4 shrink-0 ${currentTab === 'settings' ? 'text-white' : 'text-slate-400'}`} />
+          <Settings className={`w-4 h-4 shrink-0 ${currentTab === 'settings' ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`} />
           <span>Settings & Profile</span>
         </button>
       </div>

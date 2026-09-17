@@ -88,9 +88,12 @@ def clean_output(text: str) -> str:
     return cleaned.strip()
 
 # HIGH-SPEED ASYNC GROQ CALL WITH AUTOMATIC FALLBACK
-async def query_groq_async(prompt: str, max_tokens: int = 800, fallback: str = "Report compiled successfully.") -> str:
+async def query_groq_async(prompt: str, max_tokens: int = 800, fallback: str = "Report compiled successfully.", system_prompt: str = None) -> str:
     if not async_client:
         return fallback
+
+    default_system = "You are a senior academic project evaluator and mentor. Provide thorough, complete technical guidance without markdown hashtags. Never leave thoughts, code blocks, or citation lists unfinished. Write plain text with clear formatting."
+    chosen_system = system_prompt or default_system
 
     models_to_try = GROQ_MODELS + [m for m in FALLBACK_GROQ_MODELS if m not in GROQ_MODELS]
     last_err = "No compatible Groq model available."
@@ -99,7 +102,7 @@ async def query_groq_async(prompt: str, max_tokens: int = 800, fallback: str = "
             response = await async_client.chat.completions.create(
                 model=model_name,
                 messages=[
-                    {"role": "system", "content": "You are a senior academic project evaluator. Write concise, highly technical engineering project reports without markdown hashtags. Do NOT wrap package names or technologies in single backticks. Write plain text."},
+                    {"role": "system", "content": chosen_system},
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.3,
@@ -400,6 +403,17 @@ class MentorChatRequest(BaseModel):
     project_name: str
     context: str
     query: str
+    mode: str = "general"
+
+class EnhanceIdeaRequest(BaseModel):
+    raw_idea: str
+    level: str = "Beginner"
+
+class VivaPrepRequest(BaseModel):
+    project_name: str
+    domain: str = "Computer Science"
+    problem: str = ""
+    tech_stack: str = ""
 
 class FacultyReviewSchema(BaseModel):
     project_name: str
@@ -800,17 +814,126 @@ Evaluate and return strictly 4 points:
 
 @app.post("/api/mentor/chat")
 async def mentor_chat(req: MentorChatRequest):
-    prompt = f"""
-You are the Lead Academic Project Mentor.
-Project: {req.project_name}
-Context: {req.context}
-Student Question: {req.query}
+    mode_instructions = {
+        "viva": "You are a Rigorous University Viva Defense Examiner. Grill the student on theoretical choices, question architectural bottlenecks, ask for rigorous engineering justification, and highlight potential weak points that external examiners will target. Be professionally critical yet educational.",
+        "architecture": "You are a Principal Software Architect. Provide concrete API specifications, clean database schema definitions, microservices versus monolithic trade-offs, and latency optimization patterns tailored to the student's project.",
+        "thesis": "You are an Academic Thesis & Research Advisor. Guide the student on IEEE/ACM citation formats, literature review gap analysis, formal methodology phrasing, and empirical evaluation metrics for their dissertation.",
+        "debugger": "You are a Senior Engineering Debugger. Provide exact step-by-step troubleshooting instructions, terminal commands, dependency resolution strategies, and code snippets to unblock the student quickly.",
+        "general": "You are the Lead Academic Project Mentor. Provide practical, encouraging, and technically sound guidance."
+    }
+    role_instruction = mode_instructions.get(req.mode.lower(), mode_instructions["general"])
 
-Provide a direct, practical response with clean formatting and bold highlights.
-Do NOT use hashtags (# or ##).
+    mentor_system = (
+        f"You are {role_instruction}. "
+        "Provide thorough, high-value, and complete responses. "
+        "Never truncate or leave any sentence, code snippet, section, or citation example cut off or incomplete. "
+        "Always write out full examples and conclude each section cleanly."
+    )
+
+    prompt = f"""
+Project Name: {req.project_name}
+Project Context:
+{req.context}
+
+Student Question / Query:
+{req.query}
+
+Instructions:
+1. Provide a direct, structured response with clear bold highlights and bullet points.
+2. Do NOT use markdown hashtags (# or ##).
+3. Where relevant, include complete actionable code snippets, architecture flow bullets, or viva answer formulations.
+4. Ensure your entire response is fully completed with all examples fully written out, without trailing fragments or cutoffs.
 """
-    reply = query_groq_sync(prompt, max_tokens=1000)
+    reply = await query_groq_async(prompt, max_tokens=3500, system_prompt=mentor_system)
     return {"reply": reply}
+
+@app.post("/api/ai/enhance-idea")
+async def enhance_project_idea(req: EnhanceIdeaRequest):
+    prompt = f"""
+You are an Academic Project Research Director.
+A student provided this raw project idea/formulation:
+"{req.raw_idea}"
+
+Target Student Skill Level: {req.level}
+
+Transform this raw idea into a university-grade academic project specification.
+Return strictly valid JSON with this exact schema (no markdown formatting fences):
+{{
+  "suggested_title": "Professional academic project name",
+  "suggested_domain": "Domain (e.g. Healthcare AI, Cloud Security, FinTech, Distributed Systems, Computer Vision, IoT)",
+  "refined_problem_statement": "2-3 crisp, authoritative sentences describing the core inefficiency, technical limitations of current methods, and the proposed system architecture.",
+  "key_innovations": [
+    "Key innovation factor 1",
+    "Key innovation factor 2",
+    "Key innovation factor 3"
+  ],
+  "target_beneficiaries": "Who interacts with and benefits from this system"
+}}
+"""
+    res = await query_groq_async(prompt, max_tokens=800)
+    cleaned = res.replace("```json", "").replace("```", "").strip()
+    try:
+        data = json.loads(cleaned)
+    except Exception:
+        json_match = re.search(r'\{.*\}', cleaned, re.DOTALL)
+        if json_match:
+            try:
+                data = json.loads(json_match.group(0))
+            except Exception:
+                data = {
+                    "suggested_title": f"{req.raw_idea[:25]} System",
+                    "suggested_domain": "Applied Software Engineering",
+                    "refined_problem_statement": req.raw_idea,
+                    "key_innovations": ["Automated Architecture", "Real-time Verification", "Modular APIs"],
+                    "target_beneficiaries": "University Students & Faculty"
+                }
+        else:
+            data = {
+                "suggested_title": f"{req.raw_idea[:25]} System",
+                "suggested_domain": "Applied Software Engineering",
+                "refined_problem_statement": req.raw_idea,
+                "key_innovations": ["Automated Architecture", "Real-time Verification", "Modular APIs"],
+                "target_beneficiaries": "University Students & Faculty"
+            }
+    return data
+
+@app.post("/api/ai/viva-prep")
+async def generate_viva_prep(req: VivaPrepRequest):
+    prompt = f"""
+You are a Senior University External Viva Examiner.
+Prepare a simulated Viva Defense Q&A packet for:
+Project Name: {req.project_name}
+Domain: {req.domain}
+Problem Statement: {req.problem[:400]}
+Tech Stack: {req.tech_stack[:300]}
+
+Generate 5 rigorous viva defense questions that will test the candidate's deep understanding.
+Do NOT use markdown hashtags (# or ##). Format with clear bold titles:
+
+**Viva Defense Simulation: 5 Key Examiner Questions & Model Answers**
+
+**Question 1: [Tough technical question]**
+* **Examiner Focus**: [What the examiner is testing or looking for]
+* **Model Defense Answer**: [How the student should answer confidently with technical terminology]
+
+**Question 2: [Question]**
+* **Examiner Focus**: [...]
+* **Model Defense Answer**: [...]
+
+**Question 3: [Question]**
+* **Examiner Focus**: [...]
+* **Model Defense Answer**: [...]
+
+**Question 4: [Question]**
+* **Examiner Focus**: [...]
+* **Model Defense Answer**: [...]
+
+**Question 5: [Question]**
+* **Examiner Focus**: [...]
+* **Model Defense Answer**: [...]
+"""
+    result = await query_groq_async(prompt, max_tokens=2500)
+    return {"viva_simulation": result}
 
 @app.post("/api/mentor/assign")
 async def assign_mentor(req: MentorAssignRequest):

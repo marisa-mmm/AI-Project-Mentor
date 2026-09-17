@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
+import ReactMarkdown from 'react-markdown';
 import { 
   Bot, 
   Send, 
@@ -7,18 +8,39 @@ import {
   Trash2, 
   ChevronDown, 
   Check, 
-  CornerDownLeft 
+  CornerDownLeft,
+  Sparkles,
+  Award,
+  Cpu,
+  BookText,
+  Wrench
 } from 'lucide-react';
 
 const API_BASE = 'http://127.0.0.1:8000';
 
+const PERSONAS = [
+  { id: 'general', label: 'Lead Mentor', icon: Bot, badge: 'General' },
+  { id: 'viva', label: 'Viva Examiner', icon: Award, badge: 'Defense' },
+  { id: 'architecture', label: 'Architect', icon: Cpu, badge: 'Design' },
+  { id: 'thesis', label: 'Thesis Guide', icon: BookText, badge: 'Writing' },
+  { id: 'debugger', label: 'Debugger', icon: Wrench, badge: 'Code' }
+];
+
+const QUICK_PROMPTS = [
+  { label: '🎯 3 Tough Viva Questions', prompt: 'Simulate 3 tough viva defense questions an external examiner will ask about this project.' },
+  { label: '🏗️ Review Architecture', prompt: 'Analyze potential scalability or latency bottlenecks in my proposed architecture.' },
+  { label: '📚 IEEE Literature Tips', prompt: 'What key existing papers, tools, or IEEE citation benchmarks should I contrast this project against?' },
+  { label: '💡 Tech Stack Defense', prompt: 'How should I defend my technology stack choices to a skeptical faculty review panel?' }
+];
+
 export default function ChatMentorPage({ user, activeBlueprint, projects: propProjects = [] }) {
   const [projects, setProjects] = useState(propProjects);
   const [currentProject, setCurrentProject] = useState(activeBlueprint || (propProjects[0] || null));
+  const [selectedPersona, setSelectedPersona] = useState('general');
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
-      text: "Hello! I am your lead academic project mentor. Ask me any viva defense questions, architecture advice, or implementation steps for your capstone project."
+      text: "Hello! I am your lead academic project mentor. Select a mentoring persona (Viva Examiner, Architect, Thesis Guide) or ask me any question about your capstone system."
     }
   ]);
   const [inputQuery, setInputQuery] = useState('');
@@ -39,7 +61,7 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Fetch user projects list if not provided or to ensure fresh history
+  // Fetch user projects list
   useEffect(() => {
     if (user?.email) {
       axios.get(`${API_BASE}/api/user/history?email=${encodeURIComponent(user.email)}`)
@@ -102,11 +124,10 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
     scrollToBottom();
   }, [messages, loading]);
 
-  const handleSendMessage = async (e) => {
-    e?.preventDefault();
-    if (!inputQuery.trim() || loading) return;
+  const executeSend = async (queryText) => {
+    if (!queryText || loading) return;
 
-    const userMsg = inputQuery.trim();
+    const userMsg = queryText;
     setInputQuery('');
     const updatedWithUser = [...messages, { sender: 'user', text: userMsg }];
     saveChatHistory(updatedWithUser);
@@ -124,20 +145,27 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
       const res = await axios.post(`${API_BASE}/api/mentor/chat`, {
         project_name: projName,
         context: projContext,
-        query: userMsg
+        query: userMsg,
+        mode: selectedPersona
       });
 
       const reply = res.data?.reply || 'Could not generate advice at this moment.';
-      saveChatHistory([...updatedWithUser, { sender: 'bot', text: reply }]);
+      saveChatHistory([...updatedWithUser, { sender: 'bot', text: reply, persona: selectedPersona }]);
     } catch (err) {
       console.error(err);
       saveChatHistory([
         ...updatedWithUser, 
-        { sender: 'bot', text: 'Error connecting to the AI Mentor server. Please check your backend connection.' }
+        { sender: 'bot', text: 'Error connecting to the AI Mentor server. Please ensure the backend server is running.' }
       ]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSendMessage = (e) => {
+    e?.preventDefault();
+    if (!inputQuery.trim()) return;
+    executeSend(inputQuery.trim());
   };
 
   const handleClearChat = () => {
@@ -154,48 +182,48 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
   const currentDomain = currentProject?.project_details?.domain || 'General';
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col items-center justify-center min-h-full">
-      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden max-w-5xl mx-auto w-full bg-white border border-slate-200/90 rounded-3xl shadow-xs">
-        {/* 1. FIXED TOP HEADER (shrink-0: Never scrolls away) */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white z-10">
+    <div className="p-4 sm:p-6 flex flex-col items-center justify-center min-h-full text-slate-900 dark:text-slate-100 transition-colors">
+      <div className="h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden max-w-5xl mx-auto w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-xs transition-colors">
+        
+        {/* 1. FIXED TOP HEADER */}
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900 z-10 transition-colors">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center font-black">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900 flex items-center justify-center font-black">
               <Bot className="w-5 h-5"/>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-slate-900 tracking-tight">
+                <h2 className="text-lg font-black text-slate-900 dark:text-white tracking-tight">
                   AI Mentor Chat
                 </h2>
-                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-black uppercase text-emerald-700 tracking-wider">
+                <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400 tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   Online
                 </span>
               </div>
-              <p className="text-xs font-semibold text-slate-400">
-                Context-aware technical mentoring and viva preparation.
+              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                Multi-persona technical mentoring and viva preparation.
               </p>
             </div>
           </div>
 
           {/* Project Selector Dropdown + Clear Chat */}
           <div className="flex items-center gap-2">
-            {/* Active Project Dropdown */}
             <div className="relative" ref={dropdownRef}>
               <button
                 type="button"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
-                className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-blue-400 text-xs font-bold text-slate-800 transition-all cursor-pointer max-w-xs"
+                className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-400 text-xs font-bold text-slate-800 dark:text-slate-200 transition-all cursor-pointer max-w-xs"
               >
-                <span className="truncate max-w-[140px] font-black text-slate-900">{currentName}</span>
-                <span className="px-1.5 py-0.5 rounded bg-blue-100/80 text-blue-800 text-[10px] uppercase font-black shrink-0">
+                <span className="truncate max-w-[140px] font-black text-slate-900 dark:text-white">{currentName}</span>
+                <span className="px-1.5 py-0.5 rounded bg-blue-100/80 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 text-[10px] uppercase font-black shrink-0">
                   {currentDomain}
                 </span>
                 <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {dropdownOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-1.5 space-y-1 max-h-64 overflow-y-auto">
+                <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 p-1.5 space-y-1 max-h-64 overflow-y-auto">
                   {projects.map((proj, idx) => {
                     const pName = proj.project_details?.name || proj.name;
                     const isSel = (currentProject?.name === proj.name || currentProject?.project_details?.name === pName);
@@ -207,11 +235,11 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
                           setDropdownOpen(false);
                         }}
                         className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer transition-all ${
-                          isSel ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'
+                          isSel ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <span className="truncate flex-1">{pName}</span>
-                        {isSel && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0 stroke-[3]"/>}
+                        {isSel && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 stroke-[3]"/>}
                       </div>
                     );
                   })}
@@ -222,15 +250,41 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
             <button
               onClick={handleClearChat}
               title="Clear Chat History"
-              className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-all cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition-all cursor-pointer"
             >
               <Trash2 className="w-4 h-4"/>
             </button>
           </div>
         </div>
 
-        {/* 2. MIDDLE CHAT SCROLL AREA (flex-1 overflow-y-auto: Only this part scrolls) */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin scrollbar-thumb-slate-200 hover:scrollbar-thumb-slate-300">
+        {/* 2. PERSONA SELECTOR TOOLBAR */}
+        <div className="px-6 py-2.5 bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 transition-colors">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1 whitespace-nowrap">
+            Mentor Mode:
+          </span>
+          {PERSONAS.map((p) => {
+            const Icon = p.icon;
+            const active = selectedPersona === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedPersona(p.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-xs font-black'
+                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`} />
+                <span>{p.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 3. MIDDLE CHAT SCROLL AREA */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
           {messages.map((msg, index) => {
             const isUser = msg.sender === 'user' || msg.role === 'user';
             const textContent = msg.text || msg.content || '';
@@ -239,37 +293,49 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
                 key={index}
                 className={`flex items-start gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 font-bold text-xs shadow-xs ${
                   isUser 
-                    ? 'bg-slate-900 text-white' 
+                    ? 'bg-slate-900 dark:bg-slate-800 text-white' 
                     : 'bg-blue-600 text-white shadow-blue-500/20'
                 }`}>
-                  {isUser ? <User className="w-4 h-4"/> : <Bot className="w-4 h-4"/>}
+                  {isUser ? <User className="w-4 h-4"/> : <Bot className="w-4 h-4 stroke-[2.5]"/>}
                 </div>
 
-                <div className={`max-w-2xl p-5 rounded-3xl text-sm leading-relaxed ${
+                <div className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${
                   isUser
-                    ? 'bg-blue-600 text-white rounded-tr-xs font-semibold'
-                    : 'bg-slate-50 border border-slate-200/80 text-slate-800 rounded-tl-xs'
+                    ? 'bg-blue-600 text-white rounded-tr-xs font-medium'
+                    : 'bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-tl-xs shadow-2xs'
                 }`}>
                   {isUser ? (
-                    <p>{textContent}</p>
+                    <p className="whitespace-pre-wrap">{textContent}</p>
                   ) : (
-                    <div className="space-y-3">
-                      {textContent.split('\n').map((line, lIdx) => {
-                        const clean = line.trim();
-                        if (!clean) return <div key={lIdx} className="h-1"/>;
-                        
-                        const formatted = clean.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-                        return (
-                          <p 
-                            key={lIdx} 
-                            className="text-slate-700 font-medium leading-relaxed"
-                            dangerouslySetInnerHTML={{ __html: formatted }}
-                          />
-                        );
-                      })}
-                    </div>
+                    <ReactMarkdown
+                      components={{
+                        p: ({ node, ...props }) => <p className="mb-2.5 last:mb-0 leading-relaxed" {...props} />,
+                        strong: ({ node, ...props }) => <strong className="font-bold text-slate-950 dark:text-white" {...props} />,
+                        ul: ({ node, ...props }) => <ul className="list-disc list-outside ml-5 mb-3 space-y-1.5" {...props} />,
+                        ol: ({ node, ...props }) => <ol className="list-decimal list-outside ml-5 mb-3 space-y-1.5" {...props} />,
+                        li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+                        code: ({ node, inline, className, children, ...props }) => {
+                          const match = /language-(\w+)/.exec(className || '');
+                          if (!inline && match) {
+                            return (
+                              <pre className="my-2.5 rounded-xl bg-slate-950 text-slate-100 p-3 font-mono text-xs overflow-x-auto border border-slate-800">
+                                <code className={className} {...props}>{children}</code>
+                              </pre>
+                            );
+                          }
+                          return (
+                            <code className="bg-slate-200/80 dark:bg-slate-700 text-slate-900 dark:text-slate-100 px-1.5 py-0.5 rounded font-mono text-xs font-bold" {...props}>
+                              {children}
+                            </code>
+                          );
+                        },
+                        pre: ({ node, children, ...props }) => <>{children}</>
+                      }}
+                    >
+                      {textContent}
+                    </ReactMarkdown>
                   )}
                 </div>
               </div>
@@ -277,42 +343,58 @@ export default function ChatMentorPage({ user, activeBlueprint, projects: propPr
           })}
 
           {loading && (
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 animate-spin"/>
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 font-bold text-xs shadow-xs animate-pulse">
+                <Bot className="w-4 h-4 stroke-[2.5]"/>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-500 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span>
-                Synthesizing response for {currentName}...
+              <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-xs p-4 flex items-center gap-2 shadow-2xs">
+                <span className="w-2 h-2 rounded-full bg-blue-600 animate-bounce" />
+                <span className="w-2 h-2 rounded-full bg-blue-600 animate-bounce [animation-delay:0.2s]" />
+                <span className="w-2 h-2 rounded-full bg-blue-600 animate-bounce [animation-delay:0.4s]" />
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">
+                  Consulting {PERSONAS.find(p => p.id === selectedPersona)?.label}...
+                </span>
               </div>
             </div>
           )}
-
           <div ref={messagesEndRef} />
         </div>
 
-        {/* 3. FIXED BOTTOM QUESTION INPUT BAR (shrink-0: Permanently pinned at the bottom) */}
-        <div className="p-4 border-t border-slate-100 bg-white shrink-0">
+        {/* 4. QUICK PROMPT CHIPS */}
+        <div className="px-6 py-2 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/60 flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 whitespace-nowrap">
+            Quick Prompts:
+          </span>
+          {QUICK_PROMPTS.map((qp, idx) => (
+            <button
+              key={idx}
+              type="button"
+              disabled={loading}
+              onClick={() => executeSend(qp.prompt)}
+              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+            >
+              {qp.label}
+            </button>
+          ))}
+        </div>
+
+        {/* 5. BOTTOM INPUT BAR */}
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 transition-colors">
           <form onSubmit={handleSendMessage} className="relative flex items-center">
             <input
               type="text"
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
-              placeholder={`Ask a technical or viva question about ${currentName}...`}
-              className="w-full pl-5 pr-28 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-semibold text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-50 focus:outline-none transition-all placeholder:text-slate-400"
+              placeholder={`Ask ${PERSONAS.find(p => p.id === selectedPersona)?.label} about ${currentName}...`}
+              className="w-full pl-5 pr-14 py-3.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-2xl text-sm font-semibold text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/40 transition-all"
             />
-            <div className="absolute right-2 flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 px-2 py-1 bg-slate-100 rounded-md">
-                <CornerDownLeft className="w-3 h-3"/> Enter
-              </span>
-              <button
-                type="submit"
-                disabled={!inputQuery.trim() || loading}
-                className="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed"
-              >
-                <Send className="w-4 h-4"/>
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={!inputQuery.trim() || loading}
+              className="absolute right-2.5 p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Send className="w-4 h-4"/>
+            </button>
           </form>
         </div>
       </div>

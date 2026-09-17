@@ -164,47 +164,47 @@ export default function KanbanPage({ user, activeBlueprint }) {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto p-8 sm:p-12 space-y-8">
+    <div className="max-w-7xl mx-auto p-8 sm:p-12 space-y-8 text-slate-900 dark:text-slate-100">
       {/* Top Header with Custom Project Selector Menu */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-8 border-b border-slate-200">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-8 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-black uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-xs font-black uppercase tracking-wider mb-2">
             <Sparkles className="w-4 h-4 stroke-[2.5]" />
             Sprint Workflow
           </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
             Roadmap & Tasks
           </h1>
-          <p className="text-base font-medium text-slate-500 mt-1">
+          <p className="text-base font-medium text-slate-500 dark:text-slate-400 mt-1">
             Track milestones, development stages, and faculty review checkpoints.
           </p>
         </div>
 
         {/* Custom Clean Dropdown (Replaces Browser OS Select) */}
         <div className="relative" ref={dropdownRef}>
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
             Active Workspace Project
           </div>
           <button
             type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center justify-between gap-4 px-5 py-3 bg-white border-2 border-slate-200 hover:border-blue-500 rounded-2xl shadow-xs transition-all cursor-pointer min-w-[260px]"
+            className="flex items-center justify-between gap-4 px-5 py-3 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl shadow-xs transition-all cursor-pointer min-w-[260px]"
           >
             <div className="flex items-center gap-3 truncate">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <FolderGit2 className="w-4 h-4 stroke-[2.4]" />
               </div>
-              <span className="text-sm font-black text-slate-900 truncate">
+              <span className="text-sm font-black text-slate-900 dark:text-white truncate">
                 {selectedProject || 'Select a project...'}
               </span>
             </div>
-            <ChevronDown className={`w-4 h-4 text-slate-500 stroke-[2.5] transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-blue-600' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-slate-500 stroke-[2.5] transition-transform duration-200 ${isDropdownOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''}`} />
           </button>
 
           {/* Dropdown Menu Modal */}
           {isDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-              <div className="p-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500">
+            <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
                 <span>Select Project</span>
                 <span>{projects.length} Available</span>
               </div>
@@ -222,7 +222,7 @@ export default function KanbanPage({ user, activeBlueprint }) {
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-bold flex items-center justify-between transition-colors cursor-pointer ${
                         isSelected 
                           ? 'bg-blue-600 text-white shadow-xs' 
-                          : 'text-slate-700 hover:bg-slate-100'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                       }`}
                     >
                       <span className="truncate pr-2">{pName}</span>
@@ -244,7 +244,7 @@ export default function KanbanPage({ user, activeBlueprint }) {
             value={newTaskTitle}
             onChange={(e) => setNewTaskTitle(e.target.value)}
             placeholder="Add new milestone or technical task..."
-            className="w-full pl-5 pr-4 py-3.5 bg-white border border-slate-300 focus:border-blue-600 rounded-2xl text-sm font-medium focus:outline-none focus:ring-4 focus:ring-blue-100 transition-all shadow-xs"
+            className="w-full pl-5 pr-4 py-3.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-2xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all shadow-xs"
           />
         </div>
         <button
@@ -266,20 +266,20 @@ export default function KanbanPage({ user, activeBlueprint }) {
             return (
               <div
                 key={col.id}
-                className="bg-white border-2 border-slate-200/90 rounded-3xl p-5 flex flex-col min-h-[580px] shadow-xs"
+                className="bg-white dark:bg-slate-900 border-2 border-slate-200/90 dark:border-slate-800 rounded-3xl p-5 flex flex-col min-h-[580px] shadow-xs"
               >
                 {/* Modern Column Header */}
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
-                    <div className={`w-8 h-8 rounded-xl ${col.lightBg} flex items-center justify-center`}>
+                    <div className={`w-8 h-8 rounded-xl ${col.lightBg} dark:bg-slate-800 flex items-center justify-center`}>
                       <ColumnIcon className={`w-4 h-4 ${col.accentColor.replace('bg-', 'text-')} stroke-[2.5]`} />
                     </div>
-                    <h3 className="text-sm font-black text-slate-900 tracking-tight">
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
                       {col.title}
                     </h3>
                   </div>
 
-                  <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 text-xs font-black flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-black flex items-center justify-center">
                     {taskList.length}
                   </span>
                 </div>
@@ -291,13 +291,13 @@ export default function KanbanPage({ user, activeBlueprint }) {
                       ref={provided.innerRef}
                       {...provided.droppableProps}
                       className={`flex-1 space-y-3 rounded-2xl transition-colors ${
-                        snapshot.isDraggingOver ? 'bg-slate-50/80' : ''
+                        snapshot.isDraggingOver ? 'bg-slate-50/80 dark:bg-slate-800/50' : ''
                       }`}
                     >
                       {taskList.length === 0 ? (
-                        <div className="h-44 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
-                          <p className="text-xs font-bold text-slate-400">No tasks in this stage</p>
-                          <span className="text-[11px] text-slate-400 mt-0.5">Drag tasks here</span>
+                        <div className="h-44 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center p-4 text-center">
+                          <p className="text-xs font-bold text-slate-400 dark:text-slate-500">No tasks in this stage</p>
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Drag tasks here</span>
                         </div>
                       ) : (
                         taskList.map((task, index) => (
@@ -307,25 +307,25 @@ export default function KanbanPage({ user, activeBlueprint }) {
                                 ref={provided.innerRef}
                                 {...provided.draggableProps}
                                 {...provided.dragHandleProps}
-                                className={`p-4 rounded-2xl bg-white border transition-all cursor-grab active:cursor-grabbing ${
+                                className={`p-4 rounded-2xl bg-white dark:bg-slate-800/90 border transition-all cursor-grab active:cursor-grabbing ${
                                   snapshot.isDragging
                                     ? 'border-blue-500 shadow-xl ring-4 ring-blue-500/10 rotate-1'
-                                    : 'border-slate-200/90 hover:border-slate-300 hover:shadow-sm'
+                                    : 'border-slate-200/90 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-sm'
                                 }`}
                               >
                                 <div className="flex items-start justify-between gap-2">
-                                  <p className="text-sm font-bold text-slate-900 leading-snug">
+                                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                                     {task.title}
                                   </p>
-                                  <GripVertical className="w-4 h-4 text-slate-300 shrink-0 mt-0.5" />
+                                  <GripVertical className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0 mt-0.5" />
                                 </div>
 
-                                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                                  <span className="font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs">
+                                  <span className="font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-lg">
                                     {task.deadline}
                                   </span>
 
-                                  <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                                  <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md">
                                     Sprint Item
                                   </span>
                                 </div>

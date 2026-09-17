@@ -115,6 +115,10 @@ export default function App() {
 
     return (
       <LandingPage
+        onSelectRole={(role) => {
+          setAuthInitialRole(role === 'faculty' ? 'Faculty' : 'Student');
+          setShowAuth(true);
+        }}
         onEnterStudent={() => {
           setAuthInitialRole('Student');
           setShowAuth(true);
@@ -129,7 +133,7 @@ export default function App() {
 
   // Authenticated Portal View
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
       <Sidebar
         currentTab={currentTab}
         setCurrentTab={handleSidebarClick}
@@ -140,7 +144,7 @@ export default function App() {
       />
 
       {/* Main Content Area: ENABLE natural vertical scroll here */}
-      <main className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-slate-50">
+      <main className="flex-1 h-full overflow-y-auto overflow-x-hidden bg-slate-50 dark:bg-slate-950 transition-colors">
         {/* Persistent Notification Pill for Students */}
         {hasUnreadNotice && user?.role !== 'Faculty' && currentTab !== 'noticeboard' && (
           <div className="bg-slate-900 border-b border-blue-600 text-white px-6 py-3 shadow-md flex items-center justify-between shrink-0 animate-in slide-in-from-top duration-200">
