@@ -1,20 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { 
-  Bell, 
-  PlusCircle, 
-  Tag, 
-  Calendar, 
-  Send, 
-  CheckCircle2, 
-  AlertCircle, 
-  Clock, 
+import {
+  Bell,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
   Megaphone,
   User,
-  Filter
+  Check,
+  History
 } from 'lucide-react';
 
 import CustomSelect from '../components/CustomSelect';
+import {
+  getNoticeKey,
+  getDismissedNoticeKeys,
+  isNoticeDismissed,
+  dismissNoticeKey,
+  subscribeNoticeDismissals
+} from '../utils/noticeStorage';
 
 const API_BASE = 'http://127.0.0.1:8000';
 
@@ -25,6 +30,8 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('All');
+  const [showHistory, setShowHistory] = useState(false);
+  const [dismissedKeys, setDismissedKeys] = useState(getDismissedNoticeKeys);
 
   // New notice form state
   const [title, setTitle] = useState('');
@@ -37,6 +44,18 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
   useEffect(() => {
     fetchAnnouncements();
   }, []);
+
+  useEffect(() => {
+    setDismissedKeys(getDismissedNoticeKeys());
+    return subscribeNoticeDismissals(() => {
+      setDismissedKeys(getDismissedNoticeKeys());
+    });
+  }, []);
+
+  const handleDismissNotice = (noticeItem, idx) => {
+    const next = dismissNoticeKey(noticeItem, idx);
+    setDismissedKeys(next);
+  };
 
   const fetchAnnouncements = async () => {
     try {
@@ -112,10 +131,28 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
     return 'bg-slate-100 text-slate-700 border-slate-200';
   };
 
-  const filteredNotices = announcements.filter((notice) => {
-    if (activeFilter === 'All') return true;
-    return (notice.tag || '').toLowerCase() === activeFilter.toLowerCase();
-  });
+  const indexedNotices = useMemo(() => {
+    return announcements.map((notice, idx) => ({
+      ...notice,
+      _idx: idx,
+      _key: getNoticeKey(notice, idx)
+    }));
+  }, [announcements]);
+
+  const historyNotices = useMemo(() => {
+    return indexedNotices.filter((notice) =>
+      isNoticeDismissed(notice, notice._idx, dismissedKeys)
+    );
+  }, [indexedNotices, dismissedKeys]);
+
+  const filteredNotices = useMemo(() => {
+    return indexedNotices
+      .filter((notice) => !isNoticeDismissed(notice, notice._idx, dismissedKeys))
+      .filter((notice) => {
+        if (activeFilter === 'All') return true;
+        return (notice.tag || '').toLowerCase() === activeFilter.toLowerCase();
+      });
+  }, [indexedNotices, dismissedKeys, activeFilter]);
 
   return (
     <div className="p-8 sm:p-12 max-w-6xl mx-auto space-y-8 text-slate-900 dark:text-slate-100">
@@ -127,14 +164,27 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
             Official Broadcasts
           </div>
           <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Noticeboard & Deadlines
+            Noticeboard &amp; Deadlines
           </h1>
           <p className="text-base font-medium text-slate-500 dark:text-slate-400 mt-2">
-            {isFaculty 
-              ? 'Publish academic deadlines, thesis formatting guidelines, and viva defense timetables.' 
+            {isFaculty
+              ? 'Publish academic deadlines, thesis formatting guidelines, and viva defense timetables.'
               : 'Official university project notices, defense schedules, and milestone deadlines.'}
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowHistory((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center ${
+            showHistory
+              ? 'bg-blue-600 text-white border-blue-600'
+              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+          }`}
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>{showHistory ? 'Back to Active Notices' : `Notice History (${historyNotices.length})`}</span>
+        </button>
       </div>
 
       {successMsg && (
@@ -231,49 +281,100 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
         </div>
       )}
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-        {['All', ...TAGS].map((t) => {
-          const isSelected = activeFilter === t;
-          return (
-            <button
-              key={t}
-              onClick={() => setActiveFilter(t)}
-              className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
-                isSelected
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              {t}
-            </button>
-          );
-        })}
-      </div>
+      {/* Filter Tabs (Active View Only) */}
+      {!showHistory && (
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+          {['All', ...TAGS].map((t) => {
+            const isSelected = activeFilter === t;
+            return (
+              <button
+                key={t}
+                onClick={() => setActiveFilter(t)}
+                className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Announcements Stream */}
+      {/* Announcements or History Stream */}
       <div className="space-y-4">
         {loading ? (
           <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl">
             <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-3">Loading notices...</p>
           </div>
+        ) : showHistory ? (
+          historyNotices.length === 0 ? (
+            <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-3">
+              <History className="w-14 h-14 text-slate-300 dark:text-slate-600 mx-auto" />
+              <h3 className="text-xl font-black text-slate-800 dark:text-slate-200">No notice history yet</h3>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                Notices marked as Done will appear here in your notice history.
+              </p>
+            </div>
+          ) : (
+            historyNotices.map((notice) => (
+              <div
+                key={notice._key}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 shadow-xs space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className={`px-3 py-1 rounded-full text-xs font-black border uppercase tracking-wider ${getTagBadge(notice.tag)}`}>
+                      {notice.tag || 'General'}
+                    </span>
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white leading-snug">
+                      {notice.title}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>{notice.created_at || 'Recent'}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Done</span>
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                  {notice.content}
+                </p>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 font-bold">
+                  <div className="flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                    <span>Posted by: <strong className="text-slate-700 dark:text-slate-300">{notice.faculty_name || 'Academic Committee'}</strong></span>
+                  </div>
+                </div>
+              </div>
+            ))
+          )
         ) : filteredNotices.length === 0 ? (
           <div className="p-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl space-y-3">
             <Bell className="w-14 h-14 text-slate-300 dark:text-slate-600 mx-auto" />
-            <h3 className="text-xl font-black text-slate-800 dark:text-slate-200">No announcements in this category</h3>
+            <h3 className="text-xl font-black text-slate-800 dark:text-slate-200">No active announcements in this category</h3>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-              Check back soon for new updates from the faculty evaluation board.
+              Check back soon for new updates or view completed notices in Notice History.
             </p>
           </div>
         ) : (
-          filteredNotices.map((notice, idx) => (
-            <div 
-              key={idx} 
+          filteredNotices.map((notice) => (
+            <div
+              key={notice._key}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className={`px-3 py-1 rounded-full text-xs font-black border uppercase tracking-wider ${getTagBadge(notice.tag)}`}>
                     {notice.tag || 'General'}
                   </span>
@@ -281,9 +382,19 @@ export default function NoticeboardPage({ user, onMarkNoticesRead }) {
                     {notice.title}
                   </h3>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{notice.created_at || 'Recent'}</span>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{notice.created_at || 'Recent'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDismissNotice(notice, notice._idx)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Done</span>
+                  </button>
                 </div>
               </div>
 

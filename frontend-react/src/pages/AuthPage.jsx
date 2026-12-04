@@ -13,13 +13,28 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
     role: initialRole || 'Student'
   });
   const [error, setError] = useState('');
+  const [noAccountFound, setNoAccountFound] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const portalRole = initialRole || 'Student';
+
+  const switchToCreateAccount = () => {
+    setIsLogin(false);
+    setError('');
+    setNoAccountFound(false);
+    setFormData((prev) => ({
+      username: '',
+      email: prev.email,
+      password: '',
+      role: portalRole
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setNoAccountFound(false);
 
-    // Ensure role is chosen before registration
     if (!isLogin && !formData.role) {
       setError('Please select whether you are a Student or Faculty.');
       return;
@@ -29,7 +44,11 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
 
     const emailClean = formData.email.trim();
     const payload = isLogin
-      ? { email: emailClean, password: formData.password }
+      ? {
+          email: emailClean,
+          password: formData.password,
+          role: portalRole
+        }
       : {
           username: formData.username.trim(),
           email: emailClean,
@@ -43,7 +62,12 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
         try {
           res = await axios.post(`${API_BASE}/api/auth/login`, payload, { timeout: 8000 });
         } catch (err) {
-          if (err.response?.status === 404) {
+          const status = err.response?.status;
+          const detail = String(err.response?.data?.detail || '');
+          const isRouteMissing =
+            status === 404 && !/no account|not found|does not exist|create account/i.test(detail);
+
+          if (isRouteMissing) {
             res = await axios.post(`${API_BASE}/login`, payload, { timeout: 8000 });
           } else {
             throw err;
@@ -64,6 +88,19 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
       const user = res.data?.user || (res.data?.email ? res.data : null);
 
       if (user) {
+        const accountRole = String(user.role || 'Student').trim().toLowerCase();
+        const expectedRole = String(portalRole).trim().toLowerCase();
+
+        if (isLogin && accountRole !== expectedRole) {
+          const actualLabel = accountRole === 'faculty' ? 'Faculty' : 'Student';
+          const portalLabel = expectedRole === 'faculty' ? 'Faculty' : 'Student';
+          setError(
+            `This email is registered as a ${actualLabel} account. Please use the ${actualLabel} Sign In portal instead of ${portalLabel} Sign In.`
+          );
+          setLoading(false);
+          return;
+        }
+
         onAuthSuccess(user);
       } else if (!isLogin && (res.data?.success || res.status === 200)) {
         onAuthSuccess({
@@ -80,8 +117,18 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
       } else if (err.message === 'Network Error') {
         setError('Network Error: Unable to reach backend server at 127.0.0.1:8000.');
       } else {
-        const detail = err.response?.data?.detail;
-        setError(typeof detail === 'string' ? detail : (err.message || 'Authentication failed.'));
+        const status = err.response?.status;
+        const detail = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : '';
+
+        if (
+          isLogin &&
+          (status === 404 || /no account|not found|does not exist|create account/i.test(detail))
+        ) {
+          setNoAccountFound(true);
+          setError('No account found. Create account first.');
+        } else {
+          setError(detail || err.message || 'Authentication failed.');
+        }
       }
     } finally {
       setLoading(false);
@@ -106,11 +153,8 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
         </button>
       )}
 
-
-
       {/* Main Form Card */}
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl shadow-blue-900/5 dark:shadow-black/40 p-8 sm:p-10 transition-all">
-        
         {/* Top Logo Badge */}
         <div className="flex justify-center mb-6">
           <div className="w-16 h-16 rounded-2xl bg-blue-600 dark:bg-blue-700 text-white flex items-center justify-center shadow-lg shadow-blue-600/30">
@@ -120,8 +164,11 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
 
         {/* Header */}
         <div className="text-center mb-8">
+          <span className="inline-block text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 mb-3">
+            {portalRole} Portal
+          </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            {isLogin ? 'Sign In' : 'Create Account'}
+            {isLogin ? `${portalRole} Sign In` : 'Create Account'}
           </h1>
           <p className="text-base font-semibold text-slate-500 dark:text-slate-400 mt-2">
             AI Project Mentor
@@ -130,9 +177,20 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
 
         {/* Error Box */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm rounded-xl font-semibold flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0" />
-            <span>{error}</span>
+          <div className="mb-6 p-4 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm rounded-xl font-semibold flex flex-col gap-2">
+            <div className="flex items-start gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0 mt-1.5" />
+              <span>{error}</span>
+            </div>
+            {noAccountFound && (
+              <button
+                type="button"
+                onClick={switchToCreateAccount}
+                className="self-start ml-4 text-xs font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
+              >
+                Create Account First →
+              </button>
+            )}
           </div>
         )}
 
@@ -167,7 +225,13 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
                 required
                 placeholder="name@university.edu"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, email: e.target.value });
+                  if (error) {
+                    setError('');
+                    setNoAccountFound(false);
+                  }
+                }}
                 className="w-full pl-12 pr-4 py-3 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:border-blue-600 dark:focus:border-blue-500 rounded-xl text-base font-medium text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 transition-all"
               />
             </div>
@@ -197,7 +261,6 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
                 Select Your Role
               </label>
               <div className="grid grid-cols-2 gap-3">
-                {/* Student Option */}
                 <button
                   type="button"
                   onClick={() => {
@@ -212,12 +275,20 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
                 >
                   <div
                     className={`w-11 h-11 rounded-xl flex items-center justify-center mb-2 transition-colors ${
-                      formData.role === 'Student' ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      formData.role === 'Student'
+                        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <GraduationCap className="w-6 h-6 stroke-[2.2]" />
                   </div>
-                  <span className={`text-sm font-bold ${formData.role === 'Student' ? 'text-blue-900 dark:text-blue-300' : 'text-slate-800 dark:text-slate-200'}`}>
+                  <span
+                    className={`text-sm font-bold ${
+                      formData.role === 'Student'
+                        ? 'text-blue-900 dark:text-blue-300'
+                        : 'text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
                     Student
                   </span>
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
@@ -225,7 +296,6 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
                   </span>
                 </button>
 
-                {/* Faculty Option */}
                 <button
                   type="button"
                   onClick={() => {
@@ -240,12 +310,20 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
                 >
                   <div
                     className={`w-11 h-11 rounded-xl flex items-center justify-center mb-2 transition-colors ${
-                      formData.role === 'Faculty' ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      formData.role === 'Faculty'
+                        ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     <BookOpen className="w-6 h-6 stroke-[2.2]" />
                   </div>
-                  <span className={`text-sm font-bold ${formData.role === 'Faculty' ? 'text-blue-900 dark:text-blue-300' : 'text-slate-800 dark:text-slate-200'}`}>
+                  <span
+                    className={`text-sm font-bold ${
+                      formData.role === 'Faculty'
+                        ? 'text-blue-900 dark:text-blue-300'
+                        : 'text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
                     Faculty
                   </span>
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
@@ -265,7 +343,7 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
             {loading ? (
               <span className="inline-flex items-center gap-2">
                 <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Signing in...
+                {isLogin ? 'Signing in...' : 'Creating account...'}
               </span>
             ) : (
               <>
@@ -279,17 +357,18 @@ export default function AuthPage({ onAuthSuccess, initialRole = 'Student', onBac
         {/* Toggle Mode */}
         <div className="mt-8 text-center pt-5 border-t border-slate-100 dark:border-slate-800">
           <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-            {isLogin ? "Don't have an account?" : "Already have an account?"}{' '}
+            {isLogin ? "Don't have an account?" : 'Already have an account?'}{' '}
             <button
               type="button"
               onClick={() => {
                 setIsLogin(!isLogin);
                 setError('');
+                setNoAccountFound(false);
                 setFormData({
                   username: '',
                   email: '',
                   password: '',
-                  role: ''
+                  role: portalRole
                 });
               }}
               className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-bold hover:underline transition-colors ml-1 cursor-pointer"

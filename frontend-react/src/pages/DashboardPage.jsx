@@ -1,365 +1,902 @@
-import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
-import { 
-  FolderKanban, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  ArrowRight, 
-  PlusCircle, 
-  Code2, 
-  Calendar,
-  LogOut,
-  UserCheck,
-  Bell,
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Plus,
+  FolderOpen,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Bot,
+  ArrowRight,
   ChevronDown,
-  Check
+  Folder,
+  Bell,
+  LogOut,
+  Activity,
+  Users,
+  BookMarked,
+  CheckSquare,
+  Sparkles,
+  Wand2,
+  Check,
+  History,
+  Filter
 } from 'lucide-react';
+import {
+  getNoticeKey,
+  getDismissedNoticeKeys,
+  isNoticeDismissed,
+  dismissNoticeKey,
+  subscribeNoticeDismissals
+} from '../utils/noticeStorage';
 
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000';
 
-export default function DashboardPage({ 
-  user, 
-  onLogout, 
-  onNavigateToWorkspace, 
+const TAB_LABELS = {
+  workspace: ['Create New Project', 'New Project', 'Create Project'],
+  'student-progress': ['My Progress Update', 'Progress Update', 'Progress'],
+  team: ['Team Split', 'Team'],
+  references: ['References', 'Literature'],
+  readiness: ['Readiness Checklist', 'Readiness'],
+  mentor: ['AI Mentor Chat', 'AI Mentor', 'Mentor Chat'],
+  thesis: ['Thesis & Export', 'Thesis', 'Export'],
+  noticeboard: ['Noticeboard', 'Notices', 'Announcements'],
+  explore: ['Explore Projects', 'Explore']
+};
+
+const DEFAULT_NOTICES = [
+  {
+    id: 'notice-viva-1',
+    tag: 'Viva Notice',
+    title: 'the viva will be help shortly',
+    content: 'the viva for the project will be held shortly',
+    postedBy: 'pqr',
+    time: 'Sep 14, 2026 • 12:04 AM'
+  },
+  {
+    id: 'notice-deadline-1',
+    tag: 'Deadline',
+    title: 'deadline for submission today',
+    content: 'the project should be submitted today',
+    postedBy: 'pqr',
+    time: 'Recent'
+  }
+];
+
+function readStoredProjects() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('studentProjects') || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function StudentDashboardContent({
+  user = {},
+  projects: initialProjects = [],
+  notices: initialNotices = DEFAULT_NOTICES,
+  onNavigate,
+  onTabChange,
+  onSelectTab,
+  setActiveTab,
+  onCreateProject,
   onSelectProject,
-  hasUnreadNotice = false,
-  onOpenNoticeboard
+  onSignOut
 }) {
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedStatus, setSelectedStatus] = useState('All Statuses');
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterRef = useRef(null);
+  const [projects, setProjects] = useState(() =>
+    Array.isArray(initialProjects) && initialProjects.length > 0
+      ? initialProjects
+      : readStoredProjects()
+  );
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const [noticeFilter, setNoticeFilter] = useState('All');
+  const [showNoticeHistory, setShowNoticeHistory] = useState(false);
+  const [quickIdea, setQuickIdea] = useState('');
+  const [actionHint, setActionHint] = useState('');
+  const [dismissedIds, setDismissedIds] = useState(getDismissedNoticeKeys);
+  const statusDropdownRef = useRef(null);
+
+  const displayEmail = user?.email || 'abcd@gmail.com';
+  const displayName =
+    user?.name ||
+    user?.username ||
+    user?.full_name ||
+    (user?.email ? user.email.split('@')[0] : 'abcd');
+  const displayRole = (user?.role || 'STUDENT').toUpperCase();
 
   useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (filterRef.current && !filterRef.current.contains(e.target)) {
-        setFilterOpen(false);
+    const handleClickOutside = (e) => {
+      if (statusDropdownRef.current && !statusDropdownRef.current.contains(e.target)) {
+        setStatusMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setStatusMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
   }, []);
 
-  useEffect(() => {
-    fetchProjects();
-  }, [user]);
-
-  const fetchProjects = async () => {
-    if (!user?.email) return;
+  const refreshProjectsFromBackend = useCallback(async () => {
+    const emailToFetch = user?.email || '';
+    if (!emailToFetch) return;
     try {
-      setLoading(true);
-      const res = await axios.get(`${API_BASE}/api/user/history?email=${encodeURIComponent(user.email)}`);
-      setProjects(res.data || []);
-    } catch (err) {
-      console.error("Failed to load user projects", err);
-    } finally {
-      setLoading(false);
+      const res = await fetch(
+        `${API_BASE}/api/user/history?email=${encodeURIComponent(emailToFetch)}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setProjects(data);
+        try {
+          localStorage.setItem('studentProjects', JSON.stringify(data));
+        } catch {
+          // ignore storage errors
+        }
+      }
+    } catch {
+      // keep current/local projects if offline
+    }
+  }, [user?.email]);
+
+  useEffect(() => {
+    if (Array.isArray(initialProjects)) {
+      if (initialProjects.length > 0) {
+        setProjects(initialProjects);
+        try {
+          localStorage.setItem('studentProjects', JSON.stringify(initialProjects));
+        } catch {
+          // ignore
+        }
+      } else {
+        const localList = readStoredProjects();
+        setProjects(localList.length > 0 ? localList : []);
+      }
+    }
+  }, [initialProjects]);
+
+  useEffect(() => {
+    refreshProjectsFromBackend();
+
+    const syncLocal = () => {
+      const localList = readStoredProjects();
+      if (localList.length > 0) {
+        setProjects(localList);
+      }
+      refreshProjectsFromBackend();
+    };
+
+    window.addEventListener('projects-updated', syncLocal);
+    window.addEventListener('storage', syncLocal);
+    window.addEventListener('focus', refreshProjectsFromBackend);
+    return () => {
+      window.removeEventListener('projects-updated', syncLocal);
+      window.removeEventListener('storage', syncLocal);
+      window.removeEventListener('focus', refreshProjectsFromBackend);
+    };
+  }, [refreshProjectsFromBackend]);
+
+  useEffect(() => {
+    setDismissedIds(getDismissedNoticeKeys());
+    return subscribeNoticeDismissals(() => {
+      setDismissedIds(getDismissedNoticeKeys());
+    });
+  }, []);
+
+  const handleDismissNotice = (noticeItem) => {
+    const next = dismissNoticeKey(noticeItem, noticeItem._idx);
+    setDismissedIds(next);
+  };
+
+  const handleSignOutClick = () => {
+    if (typeof onSignOut === 'function') {
+      onSignOut();
+      return;
+    }
+
+    try {
+      ['token', 'authToken', 'user', 'currentUser', 'role', 'studentUser', 'facultyUser'].forEach(
+        (key) => {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+        }
+      );
+      window.dispatchEvent(new Event('user-signed-out'));
+      window.location.assign('/');
+    } catch {
+      window.location.reload();
     }
   };
 
-  const total = projects.length;
-
-  // Completed: Approved projects or 100% complete
-  const completedCount = projects.filter(p => {
-    const status = (p.approval_status || '').toLowerCase();
-    const progressVal = p.progress?.completion_percentage || 0;
-    return status.includes('approved') || progressVal >= 100;
-  }).length;
-
-  // In Review: Strictly pending evaluation
-  const inReviewCount = projects.filter(p => {
-    const status = (p.approval_status || 'Pending Review').toLowerCase();
-    return status.includes('pending') || status.includes('review');
-  }).length;
-
-  // In Progress: Has active progress (> 0 and < 100) or status is 'needs revision', but NOT already approved
-  const inProgressCount = projects.filter(p => {
-    const status = (p.approval_status || '').toLowerCase();
-    const progressVal = p.progress?.completion_percentage || 0;
-    const isApproved = status.includes('approved') || progressVal >= 100;
-    if (isApproved) return false;
-    return progressVal > 0 || status.includes('revision') || status.includes('in progress');
-  }).length;
-
-  const statusOptions = [
-    { label: 'All Statuses', count: total },
-    { label: 'Approved', count: completedCount },
-    { label: 'In Progress', count: inProgressCount },
-    { label: 'In Review', count: inReviewCount }
-  ];
-  const filteredCount = statusOptions.find(o => o.label === selectedStatus)?.count ?? total;
-
-  const filteredProjects = projects.filter(proj => {
-    const status = (proj.approval_status || 'Pending Review').toLowerCase();
-    const progressVal = proj.progress?.completion_percentage || 0;
-    const isApproved = status.includes('approved') || progressVal >= 100;
-
-    if (selectedStatus === 'All Statuses' || selectedStatus === 'All') return true;
-    if (selectedStatus === 'Approved') return isApproved;
-    if (selectedStatus === 'In Review') return status.includes('pending') || status.includes('review');
-    if (selectedStatus === 'In Progress') {
-      return !isApproved && (progressVal > 0 || status.includes('revision') || status.includes('in progress'));
+  const clickSidebarTabFallback = (actionKey) => {
+    const candidates = TAB_LABELS[actionKey] || [];
+    const buttons = Array.from(document.querySelectorAll('aside button, nav button, button'));
+    for (const label of candidates) {
+      const target = buttons.find((btn) => {
+        const txt = (btn.textContent || '').trim().toLowerCase();
+        return txt === label.toLowerCase() || txt.startsWith(label.toLowerCase());
+      });
+      if (target) {
+        target.click();
+        return true;
+      }
     }
-    return true;
-  });
+    return false;
+  };
+
+  const triggerTab = (actionKey, payload = null) => {
+    setActionHint('');
+
+    if (actionKey === 'workspace' && quickIdea.trim()) {
+      try {
+        localStorage.setItem('pendingProjectIdea', quickIdea.trim());
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    if (actionKey === 'workspace' && typeof onCreateProject === 'function') {
+      onCreateProject(payload || (quickIdea.trim() ? { initialIdea: quickIdea.trim() } : null));
+    }
+
+    const navFn = onNavigate || onTabChange || onSelectTab || setActiveTab;
+    if (typeof navFn === 'function') {
+      navFn(actionKey, payload);
+      return;
+    }
+
+    const clicked = clickSidebarTabFallback(actionKey);
+    if (!clicked) {
+      const readable = (TAB_LABELS[actionKey] && TAB_LABELS[actionKey][0]) || actionKey;
+      setActionHint(`Select "${readable}" from the left navigation menu to open this section.`);
+    }
+  };
+
+  const handleQuickLaunch = (e) => {
+    e.preventDefault();
+    const idea = quickIdea.trim();
+    triggerTab('workspace', idea ? { initialIdea: idea, title: idea, problem: idea } : null);
+  };
+
+  const isProjectCompleted = (p) => {
+    const status = String(p.status || '').toLowerCase().trim();
+    const approval = String(p.approval_status || '').toLowerCase().trim();
+    return ['completed', 'finalized'].includes(status) || ['completed', 'finalized'].includes(approval);
+  };
+
+  const isProjectInReview = (p) => {
+    const status = String(p.status || '').toLowerCase().trim();
+    const approval = String(p.approval_status || '').toLowerCase().trim();
+    const reviewTokens = ['in_review', 'in review', 'pending', 'pending review', 'pending_review'];
+    return reviewTokens.includes(approval) || reviewTokens.includes(status);
+  };
+
+  const { totalCount, completedCount, inReviewCount, inProgressCount } = useMemo(() => {
+    const list = Array.isArray(projects) ? projects : [];
+    const total = list.length;
+    const completed = list.filter(isProjectCompleted).length;
+    const inReview = list.filter((p) => !isProjectCompleted(p) && isProjectInReview(p)).length;
+    const inProgress = list.filter((p) => !isProjectCompleted(p)).length;
+
+    return {
+      totalCount: total,
+      completedCount: completed,
+      inReviewCount: inReview,
+      inProgressCount: inProgress
+    };
+  }, [projects]);
+
+  const statusFilterOptions = useMemo(
+    () => [
+      { id: 'ALL', label: 'All Statuses', count: totalCount, dot: 'bg-blue-600' },
+      { id: 'in_progress', label: 'In Progress', count: inProgressCount, dot: 'bg-indigo-600' },
+      { id: 'in_review', label: 'In Review', count: inReviewCount, dot: 'bg-amber-500' },
+      { id: 'completed', label: 'Completed', count: completedCount, dot: 'bg-emerald-600' }
+    ],
+    [totalCount, inProgressCount, inReviewCount, completedCount]
+  );
+
+  const selectedStatusOption =
+    statusFilterOptions.find((opt) => opt.id === statusFilter) || statusFilterOptions[0];
+
+  const filteredProjects = useMemo(() => {
+    const list = Array.isArray(projects) ? projects : [];
+    return list.filter((p) => {
+      if (statusFilter === 'ALL') return true;
+      if (statusFilter === 'completed') return isProjectCompleted(p);
+      if (statusFilter === 'in_review') return !isProjectCompleted(p) && isProjectInReview(p);
+      if (statusFilter === 'in_progress') return !isProjectCompleted(p);
+      return true;
+    });
+  }, [projects, statusFilter]);
+
+  const normalizedNotices = useMemo(() => {
+    const rawList =
+      Array.isArray(initialNotices) && initialNotices.length > 0
+        ? initialNotices
+        : DEFAULT_NOTICES;
+
+    return rawList.map((item, idx) => ({
+      ...item,
+      _idx: idx,
+      _key: getNoticeKey(item, idx),
+      _tag: item.tag || 'General',
+      _title: item.title || 'Department Notice',
+      _content: item.content || '',
+      _postedBy: item.postedBy || item.faculty_name || 'Faculty',
+      _time: item.time || item.created_at || 'Recent'
+    }));
+  }, [initialNotices]);
+
+  const activeNotices = useMemo(() => {
+    return normalizedNotices
+      .filter((item) => !isNoticeDismissed(item, item._idx, dismissedIds))
+      .filter((item) =>
+        noticeFilter === 'All'
+          ? true
+          : item._tag.toLowerCase() === noticeFilter.toLowerCase()
+      );
+  }, [normalizedNotices, dismissedIds, noticeFilter]);
+
+  const historyNotices = useMemo(() => {
+    return normalizedNotices.filter((item) => isNoticeDismissed(item, item._idx, dismissedIds));
+  }, [normalizedNotices, dismissedIds]);
+
+  const quickActions = [
+    {
+      label: 'Progress Update',
+      sub: 'Phase, completion % & notes',
+      tab: 'student-progress',
+      icon: Activity,
+      tone: 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border-emerald-200/80 dark:border-emerald-800/80'
+    },
+    {
+      label: 'Team & Contribution Split',
+      sub: 'Roles, modules & % share',
+      tab: 'team',
+      icon: Users,
+      tone: 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/70 border-indigo-200/80 dark:border-indigo-800/80'
+    },
+    {
+      label: 'IEEE References',
+      sub: 'Papers & Section 14 citations',
+      tab: 'references',
+      icon: BookMarked,
+      tone: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/70 border-blue-200/80 dark:border-blue-800/80'
+    },
+    {
+      label: 'Readiness Checklist',
+      sub: 'Pre-viva & export audit',
+      tab: 'readiness',
+      icon: CheckSquare,
+      tone: 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/70 border-amber-200/80 dark:border-amber-800/80'
+    }
+  ];
+
+  const noticeTabs = ['All', 'Deadline', 'Viva Notice', 'Report Guidelines', 'General'];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen w-full bg-slate-50/80 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col transition-colors">
       {/* Top Header Bar */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-8 py-5 sticky top-0 z-20 shadow-xs transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              AI Project Mentor
-            </h1>
-            <p className="text-sm sm:text-base font-semibold text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-              AI Guided Project Progress Tracking Platform with Planning & Mentorship Assistance
-            </p>
-          </div>
+      <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200/90 dark:border-slate-800 px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4 transition-colors">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+            AI Project Mentor
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+            AI Guided Project Progress Tracking Platform with Planning &amp; Mentorship Assistance
+          </p>
+        </div>
 
-          {/* User Profile & Sign Out Controls */}
-          <div className="flex items-center gap-3 shrink-0">
-            {/* Announcement Notification Bell */}
-            <button
-              onClick={onOpenNoticeboard}
-              className="relative p-3 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded-2xl text-slate-700 dark:text-slate-300 hover:text-blue-600 transition-all cursor-pointer shadow-xs group"
-              title="Cohort Noticeboard & Announcements"
-            >
-              <Bell className="w-5 h-5 stroke-[2.2] group-hover:scale-110 transition-transform" />
-              {hasUnreadNotice && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-rose-600 text-[9px] font-black text-white items-center justify-center ring-2 ring-white shadow-xs">
-                    !
-                  </span>
-                </span>
-              )}
-            </button>
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => triggerTab('noticeboard')}
+            className="relative w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            {activeNotices.length > 0 && (
+              <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" />
+            )}
+          </button>
 
-            <div className="flex items-center gap-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 py-2 px-4 rounded-2xl shadow-xs">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
-                <UserCheck className="w-5 h-5 stroke-[2.5]" />
-              </div>
-              <div className="text-left">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-slate-900 dark:text-white">{user?.username || 'Student'}</span>
-                  <span className="text-xs font-extrabold px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-md uppercase">
-                    {user?.role || 'Student'}
-                  </span>
-                </div>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">{user?.email}</p>
-              </div>
+          <div className="hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-700/90 bg-slate-50/80 dark:bg-slate-800/80">
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0 shadow-2xs">
+              {displayName.slice(0, 2)}
             </div>
-
-            <button
-              onClick={onLogout}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-red-600 bg-red-50 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-900 rounded-2xl transition-all cursor-pointer"
-            >
-              <LogOut className="w-4 h-4 stroke-[2.5]" />
-              <span>Sign Out</span>
-            </button>
+            <div className="leading-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">{displayName}</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
+                  {displayRole}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">{displayEmail}</div>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleSignOutClick}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/80 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </button>
         </div>
       </header>
 
-      {/* Main Dashboard Content Area */}
-      <main className="flex-1 p-6 sm:p-8 max-w-7xl mx-auto w-full">
-        {/* Action Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white">Project Overview & Metrics</h2>
-            <p className="text-base font-medium text-slate-500 dark:text-slate-400 mt-1">
-              Review current implementation milestones, feedback, and deliverables.
-            </p>
+      {/* Full-Page Main Content */}
+      <div className="flex-1 w-full px-6 lg:px-8 py-7 space-y-6">
+        {actionHint && (
+          <div className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-sm font-medium flex items-center justify-between">
+            <span>{actionHint}</span>
+            <button
+              type="button"
+              onClick={() => setActionHint('')}
+              className="text-xs font-bold underline ml-4 cursor-pointer"
+            >
+              Dismiss
+            </button>
           </div>
-          <button
-            onClick={onNavigateToWorkspace}
-            className="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-base rounded-2xl shadow-lg shadow-blue-500/25 transition-all cursor-pointer shrink-0"
-          >
-            <PlusCircle className="w-5 h-5 stroke-[2.5]" />
-            <span>Create New Project</span>
-          </button>
+        )}
+
+        {/* Command Banner */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 dark:from-slate-900 dark:via-blue-950 dark:to-indigo-950 border border-transparent dark:border-slate-800 text-white p-6 sm:p-7 shadow-lg shadow-blue-600/15 dark:shadow-none">
+          <div className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/10 blur-2xl" />
+          <div className="pointer-events-none absolute right-24 -bottom-16 w-48 h-48 rounded-full bg-indigo-300/20 blur-2xl" />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-semibold tracking-wide">
+                <Sparkles className="w-3.5 h-3.5 text-blue-100" />
+                <span>From Project Idea to Final Viva Defense</span>
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-3 leading-tight text-white">
+                Welcome back, {displayName}
+              </h2>
+              <p className="mt-1.5 text-sm sm:text-[15px] text-blue-100 leading-relaxed">
+                Architect your blueprint, track bi-weekly sprints and blockers, rehearse viva Q&amp;A,
+                and export your 14-section report in one studio.
+              </p>
+            </div>
+
+            {/* Quick Idea Launcher */}
+            <form
+              onSubmit={handleQuickLaunch}
+              className="w-full lg:w-[440px] bg-white/15 dark:bg-slate-900/90 backdrop-blur-xs border border-white/25 dark:border-blue-500/40 rounded-2xl p-2 flex items-center gap-2 shadow-sm"
+            >
+              <div className="flex-1 flex items-center gap-2.5 pl-2.5 min-w-0 bg-transparent">
+                <Wand2 className="w-4 h-4 text-blue-100 dark:text-blue-400 shrink-0" />
+                <input
+                  type="text"
+                  value={quickIdea}
+                  onChange={(e) => setQuickIdea(e.target.value)}
+                  placeholder="Enter a project idea to start..."
+                  style={{
+                    background: 'transparent',
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    boxShadow: 'none'
+                  }}
+                  className="quick-idea-input w-full text-sm font-medium text-white placeholder:text-blue-100/80 dark:placeholder:text-slate-400 py-2"
+                />
+              </div>
+              <button
+                type="submit"
+                style={{ backgroundColor: '#2563eb', color: '#ffffff' }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer shrink-0"
+              >
+                <span>Generate</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </form>
+          </div>
         </div>
 
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Projects</span>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <FolderKanban className="w-5 h-5" />
-              </div>
-            </div>
-            <p className="text-4xl font-black text-slate-900 dark:text-white mt-3">{total}</p>
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">All registered blueprints</p>
-          </div>
-
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Completed</span>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-            </div>
-            <p className="text-4xl font-black text-emerald-600 dark:text-emerald-400 mt-3">{completedCount}</p>
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">Approved & finalized</p>
-          </div>
-
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-amber-600 dark:text-amber-400 uppercase tracking-wider">In Review</span>
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Clock className="w-5 h-5" />
-              </div>
-            </div>
-            <p className="text-4xl font-black text-amber-600 dark:text-amber-400 mt-3">{inReviewCount}</p>
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">Pending faculty evaluation</p>
-          </div>
-
-          <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider">In Progress</span>
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-            </div>
-            <p className="text-4xl font-black text-blue-600 dark:text-blue-400 mt-3">{inProgressCount}</p>
-            <p className="text-xs font-bold text-slate-400 dark:text-slate-500 mt-1">Active development phase</p>
-          </div>
-        </div>
-
-        {/* Project List */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm p-6 sm:p-8 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+        {/* 4 Tinted KPI Stat Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-50/90 via-white to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 border border-blue-200/80 dark:border-slate-800 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-start justify-between">
             <div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white">Your Project Blueprints</h3>
-              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1">
-                Click any project to inspect documentation, milestones, and thesis tasks.
-              </p>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                Total Projects
+              </div>
+              <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{totalCount}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">All registered blueprints</div>
             </div>
-            <div className="relative" ref={filterRef}>
-              <button
-                type="button"
-                onClick={() => setFilterOpen(!filterOpen)}
-                className="flex items-center gap-3 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 rounded-2xl shadow-xs transition-all cursor-pointer text-sm font-bold text-slate-800 dark:text-slate-200"
-              >
-                <span>{selectedStatus}</span>
-                <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-black">
-                  {filteredCount}
-                </span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${filterOpen ? 'rotate-180 text-blue-600' : ''}`} />
-              </button>
-
-              {filterOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden z-50 p-2 space-y-1 animate-in fade-in zoom-in-95 duration-100">
-                  {statusOptions.map((opt) => (
-                    <div
-                      key={opt.label}
-                      onClick={() => {
-                        setSelectedStatus(opt.label);
-                        setFilterOpen(false);
-                      }}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-all ${
-                        selectedStatus === opt.label ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px] font-bold">{opt.count}</span>
-                        {selectedStatus === opt.label && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 stroke-[3]"/>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="w-10 h-10 rounded-xl bg-blue-100/90 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+              <FolderOpen className="w-5 h-5" />
             </div>
           </div>
 
-          {loading ? (
-            <div className="text-center py-16 text-slate-500 dark:text-slate-400 text-base font-bold">
-              Loading your projects...
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/90 via-white to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 border border-emerald-200/80 dark:border-slate-800 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-start justify-between">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Completed
+              </div>
+              <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{completedCount}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Finalized by faculty</div>
             </div>
-          ) : projects.length === 0 ? (
-            <div className="text-center py-16 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
-              <FolderKanban className="w-14 h-14 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
-              <p className="text-lg font-black text-slate-800 dark:text-slate-200">No project blueprints created yet</p>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
-                Generate your first project blueprint with automated milestones, tech stack selection, and thesis outline.
-              </p>
-              <button
-                onClick={onNavigateToWorkspace}
-                className="mt-5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2"
-              >
-                <PlusCircle className="w-4 h-4" />
-                Create First Project
-              </button>
+            <div className="w-10 h-10 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
             </div>
-          ) : (
-            <div className="max-h-[520px] overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
-              {filteredProjects.map((proj, idx) => {
-                const details = proj.project_details || {};
-                const name = details.name || proj.name || "Untitled Project";
-                const domain = details.domain || "Applied Software Engineering";
-                const tech = details.preferred_tech || "Python, React, MongoDB";
-                const duration = details.duration_months || 3;
-                const status = proj.approval_status || "Pending Review";
+          </div>
 
-                return (
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50/90 via-white to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 border border-amber-200/80 dark:border-slate-800 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-start justify-between">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                In Review
+              </div>
+              <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{inReviewCount}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Pending faculty evaluation</div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-100/90 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-white to-white dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 border border-indigo-200/80 dark:border-slate-800 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex items-start justify-between">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                In Progress
+              </div>
+              <div className="text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{inProgressCount}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">Active development phase</div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-indigo-100/90 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Studio Shortcuts Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {quickActions.map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.tab}
+                type="button"
+                onClick={() => triggerTab(act.tab)}
+                className="p-4 rounded-2xl bg-white dark:bg-slate-900 hover:bg-blue-50/30 dark:hover:bg-slate-800/80 border border-slate-200/90 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 text-left transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-2xs"
+              >
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    key={idx}
-                    onClick={() => {
-                      if (onSelectProject) onSelectProject(proj);
-                    }}
-                    className="flex flex-col md:flex-row md:items-center justify-between p-6 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all bg-slate-50/60 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 gap-5 cursor-pointer group"
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${act.tone}`}
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3">
-                        <h4 className="text-lg font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{name}</h4>
-                        <span
-                          className={`text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider ${
-                            status === 'Approved'
-                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                              : status === 'Revision Needed'
-                              ? 'bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800'
-                              : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
+                    <Icon className="w-4 h-4 stroke-[2.25]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 truncate">
+                      {act.label}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{act.sub}</div>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Your Project Blueprints */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">Your Project Blueprints</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Click any project to inspect architecture, milestones, bi-weekly logs, and thesis
+                export.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 self-start sm:self-auto">
+              {/* Custom Styled Status Filter Dropdown */}
+              <div className="relative" ref={statusDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setStatusMenuOpen((prev) => !prev)}
+                  aria-expanded={statusMenuOpen}
+                  className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs ${
+                    statusMenuOpen
+                      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 ring-4 ring-blue-500/10'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-300 text-slate-800 dark:text-slate-200'
+                  }`}
+                >
+                  <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${selectedStatusOption.dot}`} />
+                  <span>{selectedStatusOption.label}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-extrabold">
+                    {selectedStatusOption.count}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform duration-150 ${
+                      statusMenuOpen ? 'rotate-180 text-blue-600 dark:text-blue-400' : ''
+                    }`}
+                  />
+                </button>
+
+                {statusMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 shadow-xl py-1.5 z-30">
+                    {statusFilterOptions.map((opt) => {
+                      const isSelected = statusFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter(opt.id);
+                            setStatusMenuOpen(false);
+                          }}
+                          className={`w-full px-3.5 py-2.5 text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-blue-50/80 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 font-extrabold'
+                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold'
                           }`}
                         >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${opt.dot}`} />
+                            <span className="truncate">{opt.label}</span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
+                                isSelected
+                                  ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {opt.count}
+                            </span>
+                            {isSelected && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 stroke-[2.5]" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => triggerTab('workspace')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>New Project</span>
+              </button>
+            </div>
+          </div>
+
+          {filteredProjects.length === 0 ? (
+            <div className="rounded-2xl border-2 border-dashed border-slate-200/90 dark:border-slate-800 bg-gradient-to-b from-slate-50/70 to-white dark:from-slate-800/40 dark:to-slate-900 px-6 py-12 text-center flex flex-col items-center">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/80 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4 shadow-2xs">
+                <Folder className="w-7 h-7" />
+              </div>
+              <h4 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                No project blueprints match this filter
+              </h4>
+              <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400 max-w-md leading-relaxed">
+                Generate a new project blueprint or switch status filters to view existing
+                submissions.
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => triggerTab('workspace')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm shadow-blue-600/20 hover:-translate-y-0.5 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Create First Blueprint</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => triggerTab('mentor')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Bot className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Ask AI Mentor</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredProjects.map((project, index) => {
+                const progress = Number(
+                  project.progress?.completion_percentage ?? project.progress ?? project.completion ?? 0
+                );
+                const title =
+                  project.project_details?.name || project.title || project.name || 'Untitled Project';
+                const domain = project.project_details?.domain || project.domain || 'Capstone Project';
+                const status = project.status || project.approval_status || 'Active';
+                return (
+                  <button
+                    key={project.id || project._id || `${title}-${index}`}
+                    type="button"
+                    onClick={() => onSelectProject && onSelectProject(project)}
+                    className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-600 bg-white dark:bg-slate-800/60 hover:bg-blue-50/20 dark:hover:bg-slate-800 text-left transition-all cursor-pointer group flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
+                          {domain}
+                        </span>
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0">
                           {status}
                         </span>
                       </div>
-                      <p className="text-sm font-bold text-slate-600 dark:text-slate-400">{domain}</p>
-                      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 dark:text-slate-400 pt-1">
-                        <span className="flex items-center gap-1.5 font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-300">
-                          <Code2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                          {tech}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                          {duration} Months Duration
-                        </span>
-                      </div>
+                      <h4 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 mt-2.5">
+                        {title}
+                      </h4>
+                      {project.summary && (
+                        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{project.summary}</p>
+                      )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onSelectProject) onSelectProject(proj);
-                      }}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white dark:bg-slate-800 hover:bg-blue-600 dark:hover:bg-blue-600 hover:text-white dark:hover:text-white text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:border-blue-600 text-sm font-extrabold rounded-xl transition-all shrink-0 cursor-pointer shadow-xs group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600"
-                    >
-                      <span>Open Blueprint</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        <span>Progress</span>
+                        <span>{Math.min(100, Math.max(0, progress))}%</span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-blue-600 transition-all"
+                          style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                        />
+                      </div>
+                    </div>
+                  </button>
                 );
               })}
             </div>
           )}
         </div>
-      </main>
+
+        {/* Active Notices Strip */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/80 border border-blue-100 dark:border-blue-800 px-2.5 py-0.5 rounded-md">
+                <Bell className="w-3 h-3" />
+                <span>Official Broadcasts</span>
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mt-1.5">
+                {showNoticeHistory ? 'Notice History' : 'Active Notices & Deadlines'}
+              </h3>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!showNoticeHistory &&
+                noticeTabs.map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setNoticeFilter(tab)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      noticeFilter === tab
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+
+              <button
+                type="button"
+                onClick={() => setShowNoticeHistory((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ml-1 ${
+                  showNoticeHistory
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>
+                  {showNoticeHistory ? 'Back to Active' : `Notice History (${historyNotices.length})`}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {showNoticeHistory ? (
+            historyNotices.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                No completed notices in history yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {historyNotices.map((notice) => (
+                  <div
+                    key={notice._key}
+                    className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                          {notice._tag}
+                        </span>
+                        <span className="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200">
+                          {notice._title}
+                        </span>
+                        <span className="text-xs text-slate-400 dark:text-slate-500">{notice._time}</span>
+                      </div>
+                      {notice._content && (
+                        <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{notice._content}</p>
+                      )}
+                      <div className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                        Posted by <strong className="text-slate-600 dark:text-slate-300">{notice._postedBy}</strong>
+                      </div>
+                    </div>
+
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold shrink-0 self-start sm:self-center">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Completed</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : activeNotices.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              All active notices in this view have been marked done.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activeNotices.map((notice) => (
+                <div
+                  key={notice._key}
+                  className="p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span
+                        className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-md ${
+                          notice._tag.toLowerCase().includes('deadline')
+                            ? 'bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60'
+                            : 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60'
+                        }`}
+                      >
+                        {notice._tag}
+                      </span>
+                      <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                        {notice._title}
+                      </span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">{notice._time}</span>
+                    </div>
+                    {notice._content && (
+                      <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{notice._content}</p>
+                    )}
+                    <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                      Posted by <strong className="text-slate-700 dark:text-slate-200">{notice._postedBy}</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDismissNotice(notice)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Done</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

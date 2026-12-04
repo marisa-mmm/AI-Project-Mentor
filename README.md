@@ -10,7 +10,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
 [![Python 3.10+](https://img.shields.io/badge/Python_3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org)
 [![MongoDB Atlas](https://img.shields.io/badge/MongoDB_Atlas-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
-[![Groq Cloud](https://img.shields.io/badge/Groq_Llama_3.3-F55036?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com)
+[![Groq Cloud](https://img.shields.io/badge/Groq_GPT--OSS_&_Llama-F55036?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 <p align="center">
@@ -35,11 +35,11 @@
 
 **AI Project Mentor is NOT just for final-year college capstones.** It is built for **anyone with a project idea who needs guidance on where to start and how to finish**:
 
-* 🐣 **Complete Beginners & Self-Learners**: Have a cool idea, but don't know whether to use Python, React, Node.js, or SQL? Type your idea in plain English, and the 6 AI agents will recommend the easiest tech stack and a step-by-step roadmap to build it.
-* ⚡ **Hackathon Teams & Rapid Prototypers**: Need to design a solid MVP architecture under time pressure? Generate user personas, boundaries, and sprint milestones in seconds.
-* 📚 **1st, 2nd & 3rd Year Mini-Projects**: Perfect for semester assignments and college lab projects that need organized tasks, Kanban tracking, and clean technical documentation.
-* 🎓 **Final-Year Engineering Students**: Everything you need to ace your capstone — milestone tracking, an automated 14-chapter thesis generator ready for black-book binding, and an AI mock viva examiner.
-* 👩‍🏫 **Professors, Guides & Mentors**: An evaluation suite to review submitted blueprints, broadcast announcements, and grade final defenses fairly using a digital 50-mark rubric.
+- 🐣 **Complete Beginners & Self-Learners**: Have a cool idea, but don't know whether to use Python, React, Node.js, or SQL? Type your idea in plain English, and the 6 AI agents will recommend the easiest tech stack and a step-by-step roadmap to build it.
+- ⚡ **Hackathon Teams & Rapid Prototypers**: Need to design a solid MVP architecture under time pressure? Generate user personas, boundaries, and sprint milestones in seconds.
+- 📚 **1st, 2nd & 3rd Year Mini-Projects**: Perfect for semester assignments and college lab projects that need organized tasks, Kanban tracking, and clean technical documentation.
+- 🎓 **Final-Year Engineering Students**: Everything you need to ace your capstone — milestone tracking, revision resubmissions, an automated 14-section thesis generator ready for black-book binding, and an AI mock viva examiner.
+- 👩‍🏫 **Professors, Guides & Mentors**: A complete evaluation suite to review submitted blueprints, monitor student progress, check 14-section reports, schedule viva slots, manage marksheets, and grade final defenses with automatic verdicts and customizable rubrics.
 
 ---
 
@@ -51,10 +51,10 @@ Starting a new project is exciting, but most people get stuck before they even w
 |---|---|
 | **Don't Know Where to Start**: You have a vision, but no clue which tools, databases, or frameworks to pick. | 🤖 **AI Architecture Wizard**: Turns your raw idea into realistic goals, recommended tech stacks, and step-by-step phases. |
 | **Losing Motivation & Getting Lost**: Big projects feel overwhelming without clear daily or weekly steps. | 📋 **Interactive Kanban Board**: Breaks the whole project into bite-sized milestones (*To Do*, *In Progress*, *Done*). |
-| **No Clear Progress Tracking**: Without clear milestones, projects get delayed until the very last minute. | 📈 **Live Milestone Tracking**: Visual completion sliders and status updates keep your project on schedule. |
+| **No Clear Progress Tracking**: Without clear milestones, projects get delayed until the very last minute. | 📈 **Live Milestone Tracking**: Visual completion sliders, phase filters, and update timestamps keep everyone aligned. |
 | **Fear of Viva & Technical Questions**: You built something, but don't know how to defend your choices to evaluators. | 💬 **AI Viva Preparation Chat**: A 24/7 mock examiner trained on your exact project stack to quiz you and build your confidence. |
-| **Thesis & Report Formatting Pain**: Writing a 14-chapter report and fixing margins in Word takes days of frustrating work. | 📄 **1-Click 14-Chapter Thesis**: Generates complete academic reports ready for printing in PDF and Word (`.docx`). |
-| **Inconsistent or Subjective Grading**: College evaluations often lack clear, standardized digital rubrics. | ⚖️ **Standard 50-Mark Rubric**: Clear digital scorecard covering Architecture, Code Demo, Documentation, and Viva Defense. |
+| **Thesis & Report Formatting Pain**: Writing a 14-section report and auditing citations or sections takes days of manual effort. | 📄 **14-Section Thesis & Checker**: Compiles academic reports, runs AI compliance audits, supports single/multi-section remarks, and exports PDF/DOCX. |
+| **Inconsistent or Subjective Grading**: College evaluations often lack clear digital rubrics, marksheets, and schedules. | ⚖️ **Interactive Rubric, Marksheet & Slots**: Project-first grading with custom dimensions, automatic verdicts, multi-format marksheet export, and slot scheduling. |
 
 ---
 
@@ -67,32 +67,24 @@ graph TD
     classDef ai fill:#f3e8ff,stroke:#9333ea,stroke-width:2px,color:#581c87;
     classDef doc fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f;
 
-    subgraph Step1["1. Project Inception & Planning"]
+    subgraph Step1["1. Project Inception & Approval"]
         A["💡 Student enters project idea & skill level"]:::student --> B["🤖 6 AI Agents create complete Blueprint"]:::ai
-        B --> C["👩‍🏫 Faculty Guide reviews and approves blueprint"]:::faculty
+        B --> C["👩‍🏫 Faculty reviews blueprint (Approved / Needs Revision / Rejected)"]:::faculty
+        C --> C2["🔄 Student addresses feedback & resubmits revision"]:::student
     end
 
-    subgraph Step2["2. Building & Milestone Tracking"]
-        C --> D["📋 Student manages tasks on Kanban Board"]:::student
-        D --> E["📈 Student updates phase progress & milestones"]:::student
+    subgraph Step2["2. Building, Tracking & Scheduling"]
+        C2 --> D["📋 Student manages tasks on Kanban Board & tracks progress"]:::student
+        D --> E["📅 Faculty schedules review rounds, dates & slots"]:::faculty
         D --> F["💬 Student prepares with AI Viva Chatbot"]:::ai
     end
 
-    subgraph Step3["3. Thesis & Final Examination"]
-        F --> G["📑 Export complete 14-Chapter Thesis PDF & Word"]:::doc
-        G --> H["⚖️ Faculty grades defense with 50-Mark Viva Scorecard"]:::faculty
-        H --> I["🏆 Final marks and verdict recorded in system"]:::faculty
+    subgraph Step3["3. Thesis Audit & Final Viva"]
+        F --> G["📑 14-Section Thesis Checker, AI audit & PDF/Word export"]:::doc
+        G --> H["⚖️ Faculty grades defense with interactive Rubric & auto verdict"]:::faculty
+        H --> I["🏆 Marks recorded in Viva Marks Sheet (Excel / PDF / Word)"]:::faculty
     end
-```
-
----
-
-## 🤖 The 6 AI Planning Agents
-
-When you submit an idea, the platform launches a council of **6 specialized AI agents** powered by ultra-fast Groq LLMs (`llama-3.3-70b-versatile`):
-
-```mermaid
-flowchart LR
+🤖 The 6 AI Planning AgentsWhen you submit an idea, the platform launches a council of 6 specialized AI agents backed by Groq models (openai/gpt-oss-120b, openai/gpt-oss-20b, with fallback support):Code snippetflowchart LR
     classDef input fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#0f172a;
     classDef agent fill:#eff6ff,stroke:#3b82f6,stroke-width:2px,color:#1e3a8a;
     classDef out fill:#f0fdf4,stroke:#22c55e,stroke-width:2px,color:#14532d;
@@ -104,101 +96,26 @@ flowchart LR
     Engine --> A3["⚙️ 3. Tech Stack<br/>Frontend, backend, DB & tradeoffs"]:::agent
     Engine --> A4["📅 4. Time Planning<br/>Semester roadmap & weekly milestones"]:::agent
     Engine --> A5["🛡️ 5. Risk Assessment<br/>Vulnerabilities & examiner traps"]:::agent
-    Engine --> A6["📄 6. Thesis Format<br/>14-chapter academic documentation"]:::agent
+    Engine --> A6["📄 6. Thesis Format<br/>14-section academic documentation"]:::agent
 
     A1 & A2 & A3 & A4 & A5 & A6 --> Out["📋 Complete Project Blueprint"]:::out
-```
-
-1. **💡 Idea Evaluation Agent**: Validates your initial concept, analyzes originality, checks practical feasibility, and helps refine vague thoughts into an achievable engineering project.
-2. **🎯 Project Scope Agent**: Clearly explains the problem formulation, primary objectives, key features, target user personas, and explicit boundaries (what is in-scope vs out-of-scope).
-3. **⚙️ Tech Stack Agent**: Recommends the optimal frontend, backend, database, and libraries based on your skill level, explaining why each tool is chosen and the architectural tradeoffs.
-4. **📅 Time Planning Agent**: Creates a realistic 4-phase development roadmap with weekly goals, milestones, and sprint tasks.
-5. **🛡️ Risk Assessment Agent**: Identifies technical vulnerabilities, potential bottlenecks, and security failure points while predicting tough viva examiner questions.
-6. **📄 Thesis Format Agent**: Formats the entire blueprint into standard academic manuscript chapters ready for formal documentation and black-book thesis binding.
-
----
-
-## ✨ Student Platform Features
-
-Everything a student needs to take a project from concept to final submission:
-
-* 🤖 **AI Architecture Wizard**: Fill in your title, domain, and a short idea. Get back a full architecture blueprint in seconds.
-* 📋 **Interactive Kanban Board**: Move milestone cards between **To Do**, **In Progress**, and **Done** to keep your team organized.
-* 💬 **AI Viva Preparation Chat**: A 24/7 AI mock examiner that knows your project's code and tech stack. Ask it to quiz you or explain tricky concepts.
-* 📈 **Live Progress Slider**: Update your completion percentage anytime to let your guide know where you stand.
-* 📄 **14-Chapter Thesis Generator**: Automatically turns your project architecture and progress into a formal university manuscript. Download it with one click as **PDF** or **Word (`.docx`)** ready for black-book binding!
-
----
-
-## 👩‍🏫 Faculty Portal Features
-
-A complete control center for project guides, department heads, and external examiners:
-
-* 🏛️ **Project Approval Hub**: Read submitted blueprints, check student tech stacks, and grant formal verdicts (**Approved**, **Needs Revision**, or **Rejected**).
-* 👥 **My Mentees Dashboard**: View all students assigned to you, check how many hours they spent, and verify their bi-weekly sprint submissions.
-* 📢 **Department Noticeboard**: Post announcements about submission deadlines, format guidelines, or viva schedules that appear instantly on student dashboards.
-* ⚖️ **Standard 50-Mark Viva Scorecard**: Grade students during their live presentation using an easy point-and-click digital rubric.
-
----
-
-## ⚖️ Standardized 50-Mark Viva Defense Rubric
-
-The platform replaces subjective paper notes with an official, standardized 50-mark digital scorecard:
-
-| Category | Max Marks | What the Examiners Check |
-|---|:---:|---|
-| **1. System Architecture & Engineering** | **10** | Is the system modular? Is the database well designed? Are the APIs clean? |
-| **2. Code Execution & Working Demo** | **20** | Does the live demo actually work? Is error handling clean? Is the code well written? |
-| **3. Presentation & Thesis Quality** | **10** | Is the 14-chapter report complete? Are diagrams neat? Are references properly cited? |
-| **4. Viva Defense & Q&A Mastery** | **10** | Can the student defend their design choices? Do they understand edge cases? |
-| **Total Marks** | **50** | **Final Verdict**: *Distinction (40-50)* • *Satisfactory (25-39)* • *Re-exam (<25)* |
-
----
-
-## 📑 14-Chapter University Thesis Structure
-
-The built-in thesis export automatically formats all 14 standard university chapters:
-
-```
-├── CHAPTER 1: TITLE & EXECUTIVE ABSTRACT
-├── CHAPTER 2: INTRODUCTION & PROBLEM BACKGROUND
-├── CHAPTER 3: PROBLEM FORMULATION & MOTIVATION
-├── CHAPTER 4: LITERATURE SURVEY & STATE OF THE ART
-├── CHAPTER 5: PROPOSED SYSTEM ARCHITECTURE & DIAGRAMS
-├── CHAPTER 6: FUNCTIONAL & NON-FUNCTIONAL REQUIREMENTS
-├── CHAPTER 7: TECHNOLOGY STACK SELECTION & TRADEOFFS
-├── CHAPTER 8: DATABASE SCHEMA & DATA FLOW DESIGN
-├── CHAPTER 9: SYSTEM IMPLEMENTATION & KEY MODULES
-├── CHAPTER 10: TESTING METHODOLOGY & TEST CASES
-├── CHAPTER 11: RESULTS & EXPERIMENTAL ANALYSIS
-├── CHAPTER 12: SECURITY, PRIVACY & PRODUCTION READINESS
-├── CHAPTER 13: LIMITATIONS & FUTURE SCOPE
-└── CHAPTER 14: REFERENCES & IEEE CITATIONS
-```
-
----
-
-## 🛠️ Tech Stack & Tools Used
-
-| Layer | Technology | Why We Use It |
-|---|---|---|
-| 💻 **Frontend** | **React 18 + Vite** | Blazing fast user interface with instant page loads. |
-| 🎨 **Styling** | **Tailwind CSS** | Clean, modern university blue-and-white theme. |
-| 🔣 **Icons** | **Lucide React** | Crisp, professional SVG icons across all dashboards. |
-| ⚡ **Backend** | **FastAPI (Python 3.10+)** | High-speed asynchronous REST API with automatic documentation. |
-| 🗄️ **Database** | **MongoDB Atlas** | Secure cloud database storing users, blueprints, logs, and marks. |
-| 🧠 **AI Engine** | **Groq Cloud API** | Ultra-low latency inference using Llama 3.3 70B and Llama 3.1 8B. |
-| 📑 **PDF Export** | **ReportLab** | Generates clean, bound academic PDF thesis documents. |
-| 📝 **Word Export** | **python-docx** | Produces editable `.docx` manuscripts for final edits. |
-
----
-
-## 📂 Project Structure
-
-```plaintext
-AI-Project-Mentor/
+💡 Idea Evaluation Agent: Validates your initial concept, analyzes originality, checks practical feasibility, and helps refine vague thoughts into an achievable engineering project.🎯 Project Scope Agent: Clearly explains the problem formulation, primary objectives, key features, target user personas, and explicit boundaries (what is in-scope vs out-of-scope).⚙️ Tech Stack Agent: Recommends the optimal frontend, backend, database, and libraries based on your skill level, explaining why each tool is chosen and the architectural tradeoffs.📅 Time Planning Agent: Creates a realistic multi-month development roadmap with tasks, expected deliverables, and verification checks.🛡️ Risk Assessment Agent: Identifies technical vulnerabilities, potential bottlenecks, and execution risks while providing actionable mitigation protocols.📄 Thesis Format Agent: Structures the project into a 14-section academic outline and full manuscript ready for documentation and submission.✨ Student Platform FeaturesEverything a student needs to take a project from concept to final submission:🤖 AI Architecture Wizard: Fill in your title, domain, and a short idea. Get back a full architecture blueprint in seconds.🔄 Revision Resubmission Flow: When a project is marked Needs Revision, review faculty feedback and resubmit your updated blueprint back into the review queue.📋 Interactive Kanban Board: Move milestone cards between To Do, In Progress, and Done to keep your team organized.💬 AI Viva Preparation Chat: A 24/7 AI mentor that knows your project's context and tech stack to help with debugging, architecture, and viva prep.📈 Live Progress Slider: Update your completion percentage, current phase, and progress notes anytime.📚 References, Team Split & Readiness Checklist: Manage IEEE citations, track team contribution splits, and verify submission readiness.📄 14-Section Thesis & Export: Compile and edit your 14-section thesis report and export in PDF or Word (.docx).🔐 Persistent Session & Theme: Stays signed in across page refreshes and remembers your light/dark theme preference until you explicitly sign out.👩‍🏫 Faculty Portal FeaturesA complete control center for project guides, department heads, and external examiners:🏛️ Evaluation Portal: Read submitted blueprints, generate AI executive summaries, and record formal verdicts (Approved, Needs Revision, or Rejected).📈 Student Progress Tracker: Monitor cohort sprint completion percentages, current phases, update timestamps, expandable progress notes, and phase filters.⚖️ Interactive Viva & Defense Rubric:Starts with project selection—plus an Add Project option if a project isn't listed yet.Supports adding or removing custom assessment dimensions dynamically.Automatically calculates the Committee Verdict (Excellent, Satisfactory, Re-examination) based on points earned.📝 Final Report & Thesis Checker:View the 14-section manuscript alongside a contained AI Report & Citation Audit panel (without full-page scroll hijacking).Post revision remarks for one section, multiple selected sections (such as 1. Abstract and 14. References), or all 14 sections at once—with a post-submission confirmation view and View Another flow.📊 Viva Marks Sheet: View all graded projects in one ledger, filter by verdict, and export in Excel (.xls), PDF (.pdf), or Word (.rtf).📅 Viva Schedule & Slots: Assign review rounds (Review 1, Review 2, Final Viva), dates, time slots, and rooms/meeting links, optionally publish to the Noticeboard, and book another project slot smoothly.📢 Department Noticeboard: Post announcements about deadlines, formatting guidelines, or viva schedules that alert students immediately.⚖️ Standardized 50-Mark Viva Defense RubricThe platform provides a structured digital scorecard (with automatic committee verdict calculation and support for custom dimensions):CategoryMax MarksWhat the Examiners Check1. System Architecture & Modularity10Separation of concerns, clean interfaces, and scalability.2. Code Implementation & Execution20Working prototype, error handling, security, and code cleanliness.3. Presentation & Slide Clarity10Problem articulation, visual diagrams, and time management.4. Viva Defense & Technical Q&A10Design trade-offs, debugging rationale, and depth of understanding.Total Marks50Auto Verdict: Excellent (≥ 80%) • Satisfactory (50–79%) • Re-examination (< 50%)📑 14-Section University Thesis StructureThe built-in thesis module and checker cover all 14 standard sections:├── 1. Abstract
+├── 2. Introduction
+├── 3. Problem Statement
+├── 4. Objectives
+├── 5. Literature Review
+├── 6. Methodology
+├── 7. System Architecture
+├── 8. Technologies
+├── 9. Implementation
+├── 10. Testing & Validation
+├── 11. Results & Discussions
+├── 12. Future Scope
+├── 13. Conclusion
+└── 14. References
+🛠️ Tech Stack & Tools UsedLayerTechnologyWhy We Use It💻 FrontendReact 18 + ViteFast user interface with instant navigation and light/dark mode.🎨 StylingTailwind CSSClean, responsive portal styling across student and faculty views.🔣 IconsLucide ReactCrisp SVG icons across sidebars, cards, and action controls.⚡ BackendFastAPI (Python 3.10+)Asynchronous REST API with interactive Swagger docs.🗄️ DatabaseMongoDB AtlasStores users, blueprints, revisions, progress updates, thesis comments, viva scores, and schedules.🧠 AI EngineGroq Cloud APILow-latency LLM inference for blueprints, summaries, and report audits.📑 PDF ExportReportLabGenerates formatted PDF blueprints and 14-section thesis reports.📝 Word Exportpython-docx & RTFProduces editable .docx thesis documents and .rtf marksheets.📂 Project StructurePlaintextAI-Project-Mentor/
 ├── backend/
-│   ├── main.py              # FastAPI endpoints, multi-agent logic & auth
+│   ├── main.py              # FastAPI endpoints, multi-agent logic, resubmission & schedules
 │   ├── database.py          # MongoDB Atlas connection & database queries
 │   ├── models.py            # Pydantic models & data validation
 │   ├── agents/              # Council agent prompt templates
@@ -207,154 +124,53 @@ AI-Project-Mentor/
 ├── frontend-react/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── Sidebar.jsx                   # University navigation & role menu
-│   │   │   └── CustomSelect.jsx              # Clean styled dropdown selector
+│   │   │   └── Sidebar.jsx                   # Role-aware navigation menu (Student & Faculty)
 │   │   ├── pages/
-│   │   │   ├── LandingPage.jsx               # Public university portal landing page
+│   │   │   ├── LandingPage.jsx               # Public portal landing page & role guides
 │   │   │   ├── AuthPage.jsx                  # Sign in & registration with role guard
 │   │   │   ├── DashboardPage.jsx             # Student project hub & progress stats
-│   │   │   ├── FacultyDashboardPage.jsx      # Faculty blueprint review hub & approvals
+│   │   │   ├── FacultyDashboardPage.jsx      # Faculty overview & quick actions
+│   │   │   ├── FacultyReviewPage.jsx         # Blueprint evaluation & verdicts
 │   │   │   ├── WorkspacePage.jsx             # 6-Agent blueprint generation wizard
-│   │   │   ├── BenchmarksPage.jsx            # Explore past projects & viva scores
-│   │   │   ├── VivaGradingPage.jsx           # Committee 50-mark viva grading portal
+│   │   │   ├── BenchmarksPage.jsx            # Explore past projects
+│   │   │   ├── VivaGradingPage.jsx           # Project-first viva rubric, custom dimensions & auto verdict
+│   │   │   ├── FacultyThesisCheckerPage.jsx  # 14-section report viewer, AI audit & multi-section remarks
+│   │   │   ├── VivaMarksSheetPage.jsx        # Graded viva ledger with Excel / PDF / Word export
+│   │   │   ├── VivaSchedulePage.jsx          # Viva round, date, time & venue slot scheduler
 │   │   │   ├── NoticeboardPage.jsx           # Institutional cohort announcements
 │   │   │   ├── StudentProgressUpdatePage.jsx # Student progress & completion sliders
-│   │   │   ├── BatchProgressTrackerPage.jsx  # Faculty batch progress matrix
-│   │   │   ├── SettingsPage.jsx              # Institutional profile & password update
-│   │   │   ├── ChatMentorPage.jsx            # AI mentor external examiner chat
+│   │   │   ├── BatchProgressTrackerPage.jsx  # Faculty cohort progress tracker
+│   │   │   ├── SettingsPage.jsx              # Profile, preferences & theme settings
+│   │   │   ├── ChatMentorPage.jsx            # AI mentor chat
 │   │   │   ├── KanbanPage.jsx                # Sprint roadmap milestone board
-│   │   │   └── ThesisDocPage.jsx             # 14-chapter thesis compiler & export
-│   │   ├── App.jsx                           # Route controller & screen layout
+│   │   │   ├── ThesisDocPage.jsx             # 14-section thesis compiler & export
+│   │   │   ├── ReferencesPage.jsx            # Literature & IEEE citations manager
+│   │   │   ├── TeamPage.jsx                  # Team roles & contribution splits
+│   │   │   └── ReadinessChecklistPage.jsx    # Final submission readiness checklist
+│   │   ├── App.jsx                           # Persistent session, routing & screen layout
 │   │   ├── index.css                         # Custom styling tokens
 │   │   └── main.jsx                          # React application entry point
-│   ├── vite.config.js                       # Port 5174 development server config
+│   ├── vite.config.js                       # Development server config
 │   └── package.json                         # Node.js dependencies
 │
 ├── requirements.txt                         # Root Python backend dependencies
-├── .env                                     # Environment variables (API keys)
+├── .env                                     # Environment variables (API keys & DB URI)
 ├── LICENSE                                  # MIT Open-Source License
 └── README.md                                # Project documentation
-```
+🔌 API Endpoints ReferenceAll backend routes are documented with interactive Swagger docs at http://127.0.0.1:8000/docs:MethodRouteWho Uses ItWhat It DoesPOST/api/auth/registerAnyoneCreate a new student or faculty account.POST/api/auth/loginAnyoneSign in and receive an active user session.POST/api/generate-blueprintStudentRun the 6-agent AI council to create a project blueprint.POST/api/student/resubmitStudentResubmit a revised blueprint back into Pending Review.GET/api/user/historyStudentGet all saved projects belonging to the logged-in student.POST/api/student/update-progressStudentUpdate completion percentage, current phase, and progress notes.GET/api/faculty/blueprintsFacultyView all project submissions across the department.POST/api/faculty/reviewFacultySubmit supervisor review comments and approval verdicts.POST/api/faculty/summarizeFacultyGenerate a 4-point AI executive summary for a blueprint.GET/api/project/full-thesisBothFetch or compile the 14-section thesis manuscript.POST/api/faculty/verify-reportFacultyRun an AI structural, originality, and citation audit on a report.POST/api/faculty/thesis-commentFacultySave section-specific or full-report revision remarks.POST/api/faculty/viva-gradingFacultySave viva scores and committee verdict.GET/api/faculty/viva-scoresFacultyFetch all recorded viva scores for the marksheet.GET/api/viva-scheduleBothFetch scheduled viva and review slots.POST/api/faculty/viva-scheduleFacultyCreate or update a viva/review slot for a project.DELETE/api/faculty/viva-scheduleFacultyRemove a scheduled viva slot.POST/api/faculty/announcementsFacultyBroadcast a notice to all students.GET/api/announcementsBothFetch active announcements for the noticeboard.GET/api/export/pdfStudentDownload project blueprint as a formatted PDF.GET/api/export/docxStudentDownload editable project blueprint in Word (.docx) format.GET/api/export/thesis-pdfBothExport the 14-section thesis report as PDF.🚀 Quick Start GuideFollow these steps to run the complete platform on your computer.1. PrerequisitesMake sure you have installed:Node.js (version 18 or higher) - DownloadPython (version 3.10 or higher) - DownloadMongoDB (Local instance or free MongoDB Atlas cloud URI)Groq API Key - console.groq.com2. Backend Setup (FastAPI)Open a terminal and enter the backend/ directory:Bashcd backend
+Create and activate a Python virtual environment:Bash# On Windows (PowerShell / CMD):
+python -m venv venv
+venv\Scripts\activate
 
----
-
-## 🔌 API Endpoints Reference
-
-All backend routes are documented with interactive Swagger docs at `http://127.0.0.1:8000/docs`:
-
-| Method | Route | Who Uses It | What It Does |
-|:---:|---|:---:|---|
-| `POST` | `/api/auth/register` | Anyone | Create a new student or faculty account. |
-| `POST` | `/api/auth/login` | Anyone | Sign in and receive an active user session. |
-| `POST` | `/api/generate-blueprint` | Student | Run the 6-agent AI council to create a project blueprint. |
-| `GET` | `/api/user/history` | Student | Get all saved projects belonging to the logged-in student. |
-| `GET` | `/api/faculty/blueprints` | Faculty | View all project submissions across the whole department. |
-| `POST` | `/api/faculty/review` | Faculty | Submit supervisor review comments and approval verdicts. |
-| `POST` | `/api/faculty/viva-grading` | Faculty | Submit the official 50-mark viva score and verdict. |
-| `GET` | `/api/faculty/viva-scores` | Faculty | View all recorded viva scores for archiving. |
-| `POST` | `/api/projects/pitfalls` | Anyone | Generate common mistakes and examiner questions for any topic. |
-| `POST` | `/api/faculty/announcements`| Faculty | Broadcast a notice with deadline dates to all students. |
-| `GET` | `/api/announcements` | Both | Fetch active announcements to display on noticeboards. |
-| `GET` | `/api/export/pdf` | Student | Download executive architecture summary as a clean PDF. |
-| `GET` | `/api/export/docx` | Student | Download editable project blueprint in Microsoft Word format. |
-| `GET` | `/api/export/thesis-pdf` | Student | Compile and download complete 14-chapter thesis in PDF. |
-
----
-
-## 🚀 Quick Start Guide
-
-Follow these steps to run the complete platform on your computer in under 5 minutes.
-
-### 1. Prerequisites
-Make sure you have installed:
-* **Node.js** (version 18 or higher) - [Download](https://nodejs.org/)
-* **Python** (version 3.10 or higher) - [Download](https://python.org/)
-* **MongoDB** (Local instance or free [MongoDB Atlas](https://www.mongodb.com/atlas) cloud URI)
-* **Groq API Key** (Free, takes 30 seconds at [console.groq.com](https://console.groq.com))
-
----
-
-### 2. Backend Setup (FastAPI)
-
-1. Open a terminal and enter the `backend/` directory:
-   ```bash
-   cd backend
-   ```
-
-2. Create and activate a Python virtual environment:
-   ```bash
-   # On Windows (PowerShell / CMD):
-   python -m venv venv
-   venv\Scripts\activate
-
-   # On macOS or Linux:
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-3. Install the dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Create a `.env` file in the project root or `backend/` folder:
-   ```env
-   GROQ_API_KEY=gsk_your_groq_api_key_here
-   MONGO_URI=mongodb://localhost:27017
-   DB_NAME=ai_project_mentor
-   ```
-
-5. Start the backend server:
-   ```bash
-   uvicorn main:app --reload --port 8000
-   ```
-   * Backend runs at: **http://127.0.0.1:8000**
-   * Interactive API docs: **http://127.0.0.1:8000/docs**
-
----
-
-### 3. Frontend Setup (React + Vite)
-
-1. Open a **second terminal** and enter the `frontend-react/` directory:
-   ```bash
-   cd frontend-react
-   ```
-
-2. Install the frontend packages:
-   ```bash
-   npm install
-   ```
-
-3. Start the frontend development server:
-   ```bash
-   npm run dev
-   ```
-   * Open your browser at: **http://localhost:5174**
-
----
-
-## 👥 User Roles & How to Use
-
-### 👨‍🎓 For Students:
-1. Open **http://localhost:5174** and choose **"Student Sign In"** (or click Register to create your account).
-2. Go to **Workspace** and type in your project idea. Click **Generate Blueprint** to let the 6 AI agents plan your architecture.
-3. Open the **Kanban Board** to organize your tasks into *To Do*, *In Progress*, and *Done*.
-4. Go to **My Progress** to update your milestone completion slider.
-5. Click **AI Mentor Chat** whenever you want to test yourself with mock viva questions.
-6. When ready, go to **Thesis Generator** and click **Export PDF** or **Export Word** to download your full thesis!
-
-### 👩‍🏫 For Faculty & Guides:
-1. Open **http://localhost:5174** and choose **"Faculty Sign In"**.
-2. Review student blueprint submissions, inspect proposed system architectures, and grant formal review verdicts.
-3. Use **Noticeboard** to post important deadlines or submission announcements.
-4. On final exam day, open **Viva Grading**, enter the team's project name, and record their marks across the 4 standard categories (out of 50).
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
-<div align="center">
-  <sub>Built for engineering students and professors. From Project Idea to Final Viva Defense. 🎓</sub>
-</div>
+# On macOS or Linux:
+python3 -m venv venv
+source venv/bin/activate
+Install the dependencies:Bashpip install -r requirements.txt
+Create a .env file in the project root:Code snippetGROQ_API_KEY=gsk_your_groq_api_key_here
+MONGO_URI=mongodb://localhost:27017
+DB_NAME=ai_project_mentor
+Start the backend server:Bashuvicorn main:app --reload --port 8000
+Backend runs at: http://127.0.0.1:8000Interactive API docs: http://127.0.0.1:8000/docs3. Frontend Setup (React + Vite)Open a second terminal and enter the frontend-react/ directory:Bashcd frontend-react
+Install the frontend packages:Bashnpm install
+Start the frontend development server:Bashnpm run dev
+Open your browser at: http://localhost:5174👥 User Roles & How to Use👨‍🎓 For Students:Open http://localhost:5174 and choose "Student Sign In" (or register a new account).Go to Create New Project to generate a blueprint using the 6 AI agents, or use Resubmit Revision if your project needs changes after faculty evaluation.Track tasks on Roadmap & Tasks, update completion on My Progress Update, manage References and Team Split, and verify with Readiness Checklist.Use AI Mentor Chat for guidance and export your 14-section report from Thesis & Export.👩‍🏫 For Faculty & Guides:Open http://localhost:5174 and choose "Faculty Sign In".Use Evaluation Portal to review blueprints, Student Progress Tracker to monitor cohort progress, and Thesis Checker to audit 14-section manuscripts and post section remarks.Schedule review and viva slots in Viva Schedule & Slots, grade defenses in Viva & Defense Rubric, and view/export results in Viva Marks Sheet.📄 LicenseThis project is licensed under the MIT License - see the LICENSE file for details.
