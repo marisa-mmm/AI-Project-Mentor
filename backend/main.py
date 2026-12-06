@@ -537,6 +537,18 @@ class VivaGradingSchema(BaseModel):
     examiner_remarks: str
 
 
+class VivaScheduleSchema(BaseModel):
+    project_name: str
+    student_email: str = ""
+    review_round: str = "Final Viva"
+    date: str
+    time_slot: str = ""
+    venue_or_link: str = ""
+    panel_notes: str = ""
+    faculty_name: str = "Faculty Panel"
+    updated_at: str = "Just now"
+
+
 class AnnouncementSchema(BaseModel):
     title: str
     content: str
@@ -1127,6 +1139,56 @@ async def get_viva_scores():
     if database.db is not None:
         return list(database.db["viva_scores"].find({}, {"_id": 0}))
     return []
+
+
+@app.get("/api/viva-schedule")
+async def get_viva_schedule():
+    if database.db is not None:
+        items = list(database.db["viva_schedules"].find({}, {"_id": 0}))
+        items.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
+        return items
+    return []
+
+
+@app.post("/api/faculty/viva-schedule")
+async def save_viva_schedule(req: VivaScheduleSchema):
+    if database.db is None:
+        raise HTTPException(status_code=500, detail="Database not connected.")
+
+    p_name = req.project_name.strip()
+    r_round = req.review_round.strip()
+    if not p_name or not req.date.strip():
+        raise HTTPException(status_code=400, detail="Project name and date are required.")
+
+    doc = req.dict()
+    doc["project_name"] = p_name
+    doc["review_round"] = r_round
+    doc["updated_at"] = datetime.now().strftime("%b %d, %Y • %I:%M %p")
+    doc["timestamp"] = int(time.time() * 1000)
+
+    database.db["viva_schedules"].update_one(
+        {
+            "project_name": {"$regex": f"^{re.escape(p_name)}$", "$options": "i"},
+            "review_round": {"$regex": f"^{re.escape(r_round)}$", "$options": "i"},
+        },
+        {"$set": doc},
+        upsert=True,
+    )
+    return {"success": True, "message": "Viva slot scheduled.", "slot": doc}
+
+
+@app.delete("/api/faculty/viva-schedule")
+async def delete_viva_schedule(project_name: str, review_round: str):
+    if database.db is None:
+        raise HTTPException(status_code=500, detail="Database not connected.")
+
+    res = database.db["viva_schedules"].delete_many(
+        {
+            "project_name": {"$regex": f"^{re.escape(project_name.strip())}$", "$options": "i"},
+            "review_round": {"$regex": f"^{re.escape(review_round.strip())}$", "$options": "i"},
+        }
+    )
+    return {"success": True, "deleted_count": res.deleted_count}
 
 
 @app.post("/api/faculty/announcements")

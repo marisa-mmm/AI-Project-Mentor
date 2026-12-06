@@ -250,7 +250,7 @@ export default function KanbanPage({ user, activeBlueprint }) {
     if (!effectiveEmail) return;
 
     axios
-      .get(`http://localhost:8000/api/user/history?email=${encodeURIComponent(effectiveEmail)}`)
+      .get(`http://127.0.0.1:8000/api/user/history?email=${encodeURIComponent(effectiveEmail)}`)
       .then((res) => {
         if (Array.isArray(res.data) && res.data.length > 0) {
           setProjects(res.data);

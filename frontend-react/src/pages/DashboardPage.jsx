@@ -29,7 +29,7 @@ import {
   subscribeNoticeDismissals
 } from '../utils/noticeStorage';
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
 const TAB_LABELS = {
   workspace: ['Create New Project', 'New Project', 'Create Project'],
