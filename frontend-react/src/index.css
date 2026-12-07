@@ -11,6 +11,18 @@
     font-size: 14px;
   }
 
+  @media (min-width: 1280px) {
+    html {
+      font-size: 13px;
+    }
+  }
+
+  @media (min-width: 1536px) {
+    html {
+      font-size: 15px;
+    }
+  }
+
   html.dark {
     color-scheme: dark;
   }
